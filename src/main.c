@@ -1280,7 +1280,16 @@ void desenharSala2(Sala2 *s, Jogador *j,
 
 // fim da sala 2: o jogador ja leu os 3 relatorios, colocou os pinos no mapa e abriu a porta
 
-int main(void) {
+//Desenha a sala 3 (em construção) com o jogador, o fundo e o HUD
+
+void desenharSala3(Jogador *jogador, ALLEGRO_BITMAP *fundoGalpao,
+                  ALLEGRO_BITMAP *spritesheet, ALLEGRO_FONT *fonte) {
+    desenharCenario(fundoGalpao);
+    desenharJogador(jogador, spritesheet);
+    desenharHUD(jogador, fonte);
+}
+
+int main(int argc, char *argv[]) {
     ALLEGRO_DISPLAY *tela = NULL;
     ALLEGRO_EVENT_QUEUE *fila = NULL;
     ALLEGRO_TIMER *timer = NULL;
@@ -1307,6 +1316,8 @@ int main(void) {
     ALLEGRO_BITMAP *papeis = NULL;
     Sala2 sala2;
     int sala2Iniciada = 0;
+
+    ALLEGRO_BITMAP *fundoGalpao = NULL;
 
     if (!al_init()) {
         fprintf(stderr, "erro da funcao al_init()\n");
@@ -1488,7 +1499,7 @@ int main(void) {
         if (evento.type == ALLEGRO_EVENT_TIMER) {
             if (quadroAbertura < ABERTURA_TITULO + ABERTURA_FADE) {
                 quadroAbertura++;
-            } else if (jogador.sala >= 2) {
+            } else if (jogador.sala == 2) {
                 if (!sala2Iniciada) {
                     // primeiro tick da sala 2: posiciona o jogador
                     sala2Iniciada = 1;
@@ -1510,6 +1521,32 @@ int main(void) {
                     }
                 }
                 atualizarSala2(&sala2);
+
+                // o jogo muda para a Sala 3 e posiciona o jogador no piso do galpão.
+                if (sala2.estado == ESTADO2_CONCLUIDA) {
+                    fundoGalpao = al_load_bitmap("assets/sala03_galpao.png");
+
+                    if (fundoGalpao != NULL) {
+                        fprintf(stderr, "TESTE: galpao carregado, entrando na Sala 3\n");
+                        jogador.sala = 3;
+                        jogador.x = 640;
+                        jogador.y = 650;
+                        jogador.direcao = 0;
+                        jogador.frame = 0;
+                    } else {
+                        fprintf(stderr, "Erro ao carregar assets/sala03_galpao.png\n");
+                        rodando = 0;
+                    }
+                }
+            } else if (jogador.sala == 3) {
+                al_get_keyboard_state(&teclado);
+                moverJogador(&jogador, &teclado);
+
+                // Limita os pés do jogador ao corredor central do galpão.
+                if (jogador.x < 315) jogador.x = 315;
+                if (jogador.x > 980) jogador.x = 980;
+                if (jogador.y < 415) jogador.y = 415;  
+
             } else {
                 sala.tempo++;
                 if (sala.estado == ESTADO_JOGANDO) {
@@ -1545,9 +1582,11 @@ int main(void) {
             redesenhar = 0;
             if (quadroAbertura < ABERTURA_TITULO + ABERTURA_FADE) {
                 desenharTelaInicial(fonte_titulo, quadroAbertura);
-            } else if (jogador.sala >= 2) {
+            } else if (jogador.sala == 2) {
                 desenharSala2(&sala2, &jogador, fundoSala2, spritesheet, mapaSala2, pinos, papeis,
                               fonte, fonte_titulo, fonte_descricao);
+            } else if (jogador.sala == 3) {
+                desenharSala3(&jogador, fundoGalpao, spritesheet, fonte);
             } else {
                 desenharCenario(fundo);
                 desenharJogador(&jogador, spritesheet);
@@ -1574,6 +1613,9 @@ int main(void) {
     al_destroy_bitmap(pinos);
     al_destroy_bitmap(mapaSala2);
     al_destroy_bitmap(fundoSala2);
+    if (fundoGalpao != NULL) {
+    al_destroy_bitmap(fundoGalpao);
+    }
     al_destroy_bitmap(spritesheet);
     al_destroy_bitmap(fundo);
     al_destroy_timer(timer);
