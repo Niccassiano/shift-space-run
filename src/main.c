@@ -1280,13 +1280,76 @@ void desenharSala2(Sala2 *s, Jogador *j,
 
 // fim da sala 2: o jogador ja leu os 3 relatorios, colocou os pinos no mapa e abriu a porta
 
+// Documentos para coleta
+
+#define TOTAL_DOCUMENTOS_SALA3 6
+
+typedef struct {
+    float x;
+    float y;
+    int coletado;
+    ALLEGRO_BITMAP *imagemChao;
+} DocumentoSala3;
+
+int carregarDocumentosSala3(DocumentoSala3 documentos[]) {
+    for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++) {
+        char caminho[64];
+
+        snprintf(caminho, sizeof caminho,
+                 "sprites/sala03/documento_%02d_chao.png", i + 1);
+
+        documentos[i].imagemChao = al_load_bitmap(caminho);
+
+        if (documentos[i].imagemChao == NULL) {
+            fprintf(stderr, "Erro ao carregar %s\n", caminho);
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+void coletarDocumentoSala3(DocumentoSala3 documentos[], const Jogador *jogador) {
+    for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++) {
+        float dx = jogador->x - documentos[i].x;
+        float dy = jogador->y - documentos[i].y;
+
+        if (!documentos[i].coletado && dx * dx + dy * dy <= 40 * 40) {
+            documentos[i].coletado = 1;
+            return;
+        }
+    }
+}
+
 //Desenha a sala 3 (em construção) com o jogador, o fundo e o HUD
 
 void desenharSala3(Jogador *jogador, ALLEGRO_BITMAP *fundoGalpao,
-                  ALLEGRO_BITMAP *spritesheet, ALLEGRO_FONT *fonte) {
+                   ALLEGRO_BITMAP *spritesheet, ALLEGRO_FONT *fonte,
+                   const DocumentoSala3 documentos[]) {
+    int totalColetado = 0;
+
     desenharCenario(fundoGalpao);
+
+    for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++) {
+        if (documentos[i].coletado) {
+            totalColetado++;
+        } else {
+            ALLEGRO_BITMAP *imagem = documentos[i].imagemChao;
+
+            al_draw_scaled_bitmap(imagem,
+                0, 0, al_get_bitmap_width(imagem), al_get_bitmap_height(imagem),
+                documentos[i].x - 16, documentos[i].y - 20,
+                32, 40, 0);
+        }
+    }
+
     desenharJogador(jogador, spritesheet);
     desenharHUD(jogador, fonte);
+
+    al_draw_textf(fonte, al_map_rgb(235, 209, 153),
+                  LARGURA_TELA / 2, 90, ALLEGRO_ALIGN_CENTER,
+                  "Documentos %d/%d | Espaco para pegar",
+                  totalColetado, TOTAL_DOCUMENTOS_SALA3);
 }
 
 int main(int argc, char *argv[]) {
@@ -1318,6 +1381,15 @@ int main(int argc, char *argv[]) {
     int sala2Iniciada = 0;
 
     ALLEGRO_BITMAP *fundoGalpao = NULL;
+
+    DocumentoSala3 documentosSala3[TOTAL_DOCUMENTOS_SALA3] = {
+    {390, 470, 0, NULL},
+    {625, 470, 0, NULL},
+    {890, 470, 0, NULL},
+    {450, 600, 0, NULL},
+    {720, 570, 0, NULL},
+    {920, 650, 0, NULL}
+    };
 
     if (!al_init()) {
         fprintf(stderr, "erro da funcao al_init()\n");
@@ -1471,31 +1543,35 @@ int main(int argc, char *argv[]) {
         if (evento.type == ALLEGRO_EVENT_KEY_DOWN) {
             int tecla = evento.keyboard.keycode;
 
-            if (tecla == ALLEGRO_KEY_ESCAPE) {
+                        if (tecla == ALLEGRO_KEY_ESCAPE) {
                 rodando = 0;
             }
+
             if (quadroAbertura >= ABERTURA_TITULO + ABERTURA_FADE) {
-                if (tecla == ALLEGRO_KEY_SPACE) {
-                    interagir(&sala, &jogador);
-                }
-                if (tecla == ALLEGRO_KEY_LEFT || tecla == ALLEGRO_KEY_A) {
-                    escolherOpcao(&sala, 0);    // FATO
-                }
-                if (tecla == ALLEGRO_KEY_RIGHT || tecla == ALLEGRO_KEY_D) {
-                    escolherOpcao(&sala, 1);    // PROPAGANDA
-                }
-                if (tecla == ALLEGRO_KEY_UP || tecla == ALLEGRO_KEY_W) {
-                    mudarOpcaoProva(&sala, -1);
-                }
-                if (tecla == ALLEGRO_KEY_DOWN || tecla == ALLEGRO_KEY_S) {
-                    mudarOpcaoProva(&sala, 1);
-                }
-                // As funcoes da sala 1 nao fazem nada depois que ela e concluida.
-                if (jogador.sala >= 2) {
+                if (jogador.sala == 1) {
+                    if (tecla == ALLEGRO_KEY_SPACE) {
+                        interagir(&sala, &jogador);
+                    }
+                    if (tecla == ALLEGRO_KEY_LEFT || tecla == ALLEGRO_KEY_A) {
+                        escolherOpcao(&sala, 0);    // FATO
+                    }
+                    if (tecla == ALLEGRO_KEY_RIGHT || tecla == ALLEGRO_KEY_D) {
+                        escolherOpcao(&sala, 1);    // PROPAGANDA
+                    }
+                    if (tecla == ALLEGRO_KEY_UP || tecla == ALLEGRO_KEY_W) {
+                        mudarOpcaoProva(&sala, -1);
+                    }
+                    if (tecla == ALLEGRO_KEY_DOWN || tecla == ALLEGRO_KEY_S) {
+                        mudarOpcaoProva(&sala, 1);
+                    }
+                } else if (jogador.sala == 2) {
                     teclasSala2(&sala2, &jogador, tecla);
+                } else if (jogador.sala == 3 && tecla == ALLEGRO_KEY_SPACE) {
+                    coletarDocumentoSala3(documentosSala3, &jogador);
                 }
             }
         }
+
         if (evento.type == ALLEGRO_EVENT_TIMER) {
             if (quadroAbertura < ABERTURA_TITULO + ABERTURA_FADE) {
                 quadroAbertura++;
@@ -1526,7 +1602,7 @@ int main(int argc, char *argv[]) {
                 if (sala2.estado == ESTADO2_CONCLUIDA) {
                     fundoGalpao = al_load_bitmap("assets/sala03_galpao.png");
 
-                    if (fundoGalpao != NULL) {
+                    if (fundoGalpao != NULL && carregarDocumentosSala3(documentosSala3)) {
                         fprintf(stderr, "TESTE: galpao carregado, entrando na Sala 3\n");
                         jogador.sala = 3;
                         jogador.x = 640;
@@ -1534,7 +1610,7 @@ int main(int argc, char *argv[]) {
                         jogador.direcao = 0;
                         jogador.frame = 0;
                     } else {
-                        fprintf(stderr, "Erro ao carregar assets/sala03_galpao.png\n");
+                        fprintf(stderr, "Erro ao preparar a Sala 3\n");
                         rodando = 0;
                     }
                 }
@@ -1586,7 +1662,7 @@ int main(int argc, char *argv[]) {
                 desenharSala2(&sala2, &jogador, fundoSala2, spritesheet, mapaSala2, pinos, papeis,
                               fonte, fonte_titulo, fonte_descricao);
             } else if (jogador.sala == 3) {
-                desenharSala3(&jogador, fundoGalpao, spritesheet, fonte);
+                desenharSala3(&jogador, fundoGalpao, spritesheet, fonte, documentosSala3);
             } else {
                 desenharCenario(fundo);
                 desenharJogador(&jogador, spritesheet);
@@ -1620,6 +1696,11 @@ int main(int argc, char *argv[]) {
     al_destroy_bitmap(fundo);
     al_destroy_timer(timer);
     al_destroy_event_queue(fila);
+    for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++) {
+        if (documentosSala3[i].imagemChao != NULL) {
+            al_destroy_bitmap(documentosSala3[i].imagemChao);
+        }
+    }
     al_destroy_display(tela);
     return 0;
 }
