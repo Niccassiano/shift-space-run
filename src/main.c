@@ -1511,6 +1511,7 @@ typedef struct
 typedef struct
 {
     int aberto;
+    int cardAberto;
     int leitura;
     int selecionado;
     int molduraSelecionada;
@@ -1586,6 +1587,17 @@ void teclasSala3(DocumentoSala3 documentos[], MuralSala3 *mural,
 {
     // Números dos arquivos, na ordem esperada no mural.
     const int ordemCorreta[TOTAL_DOCUMENTOS_SALA3] = {1, 2, 3, 4, 5, 6};
+
+    if (mural->cardAberto)
+    {
+        if (tecla == ALLEGRO_KEY_SPACE)
+        {
+            mural->cardAberto = 0;
+            mural->aberto = 0;
+            jogador->sala = 4;
+        }
+        return;
+    }
 
     if (mural->leitura >= 0)
     {
@@ -1724,8 +1736,37 @@ void teclasSala3(DocumentoSala3 documentos[], MuralSala3 *mural,
         }
     }
 
-    mural->aberto = 0;
-    jogador->sala = 4;
+    mural->cardAberto = 1;
+}
+
+void desenharCardSala3(ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonte_titulo)
+{
+    const char *textoCard =
+        "Durante o Holocausto, o regime nazista usou a rede ferroviária "
+        "para deportar judeus à força. Em julho de 1942, começaram as "
+        "deportações em massa do gueto de Varsóvia. A maioria das "
+        "pessoas deportadas nessa operação foi enviada ao centro de "
+        "extermínio de Treblinka.";
+
+    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA,
+                             al_map_rgba(0, 0, 0, 170));
+
+    al_draw_filled_rounded_rectangle(250, 170, 1030, 540, 14, 14,
+                                     al_map_rgba(9, 12, 16, 245));
+    al_draw_rounded_rectangle(250, 170, 1030, 540, 14, 14,
+                              al_map_rgba(210, 190, 150, 200), 2);
+
+    al_draw_text(fonte_titulo, al_map_rgb(190, 45, 37),
+                 LARGURA_TELA / 2, 195, ALLEGRO_ALIGN_CENTER,
+                 "VOCÊ SABIA?");
+
+    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196),
+                           LARGURA_TELA / 2, 270, 680, 28,
+                           ALLEGRO_ALIGN_CENTER, textoCard);
+
+    al_draw_text(fonte, al_map_rgb(150, 145, 135),
+                 LARGURA_TELA / 2, 495, ALLEGRO_ALIGN_CENTER,
+                 "[ESPAÇO] continuar");
 }
 
 void desenharMuralSala3(const MuralSala3 *mural, ALLEGRO_FONT *fonte)
@@ -2263,6 +2304,10 @@ int main(int argc, char *argv[])
                     al_draw_text(fonte, al_map_rgb(235, 209, 153),
                                  LARGURA_TELA / 2, 673, ALLEGRO_ALIGN_CENTER,
                                  "Espaco para fechar o documento");
+                }
+                if (muralSala3.cardAberto)
+                {
+                    desenharCardSala3(fonte, fonte_titulo);
                 }
             }
 
