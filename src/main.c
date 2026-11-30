@@ -1513,6 +1513,7 @@ typedef struct
     int aberto;
     int leitura;
     int selecionado;
+    int molduraSelecionada;
     int preenchidos;
     int ordem[TOTAL_DOCUMENTOS_SALA3];
     int erro;
@@ -1540,6 +1541,27 @@ int carregarDocumentosSala3(DocumentoSala3 documentos[])
     return 1;
 }
 
+int carregarMiniaturasSala3(MuralSala3 *mural)
+{
+    for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++)
+    {
+        char caminho[64];
+
+        snprintf(caminho, sizeof caminho,
+                 "sprites/sala03/documento_%02d_mural.png", i + 1);
+
+        mural->miniaturas[i] = al_load_bitmap(caminho);
+
+        if (mural->miniaturas[i] == NULL)
+        {
+            fprintf(stderr, "Erro ao carregar %s\n", caminho);
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
 int coletarDocumentoSala3(DocumentoSala3 documentos[], const Jogador *jogador)
 {
     for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++)
@@ -1557,7 +1579,236 @@ int coletarDocumentoSala3(DocumentoSala3 documentos[], const Jogador *jogador)
     return -1;
 }
 
-// Desenha a sala 3 (em construção) com o jogador, o fundo e o HUD
+// Define a ordem correta dos documentos no mural e verifica se o jogador acertou
+
+void teclasSala3(DocumentoSala3 documentos[], MuralSala3 *mural,
+                 Jogador *jogador, int tecla)
+{
+    // Números dos arquivos, na ordem esperada no mural.
+    const int ordemCorreta[TOTAL_DOCUMENTOS_SALA3] = {1, 2, 3, 4, 5, 6};
+
+    if (mural->leitura >= 0)
+    {
+        if (tecla == ALLEGRO_KEY_SPACE)
+        {
+            mural->leitura = -1;
+        }
+        return;
+    }
+
+    if (!mural->aberto)
+    {
+        if (tecla != ALLEGRO_KEY_SPACE)
+        {
+            return;
+        }
+
+        mural->leitura = coletarDocumentoSala3(documentos, jogador);
+        if (mural->leitura >= 0)
+        {
+            return;
+        }
+
+        if (jogador->x < 540 || jogador->x > 755 || jogador->y > 480)
+        {
+            return;
+        }
+
+        for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++)
+        {
+            if (!documentos[i].coletado)
+            {
+                return;
+            }
+        }
+
+        mural->aberto = 1;
+        return;
+    }
+
+    if (tecla >= ALLEGRO_KEY_1 && tecla <= ALLEGRO_KEY_6)
+    {
+        mural->selecionado = tecla - ALLEGRO_KEY_1;
+        return;
+    }
+
+    switch (tecla)
+    {
+    case ALLEGRO_KEY_Q:
+        mural->molduraSelecionada = 0;
+        return;
+    case ALLEGRO_KEY_W:
+        mural->molduraSelecionada = 1;
+        return;
+    case ALLEGRO_KEY_E:
+        mural->molduraSelecionada = 2;
+        return;
+    case ALLEGRO_KEY_A:
+        mural->molduraSelecionada = 3;
+        return;
+    case ALLEGRO_KEY_S:
+        mural->molduraSelecionada = 4;
+        return;
+    case ALLEGRO_KEY_D:
+        mural->molduraSelecionada = 5;
+        return;
+    }
+
+    if (tecla == ALLEGRO_KEY_R)
+    {
+        mural->leitura = mural->selecionado;
+        return;
+    }
+
+    int destino = mural->molduraSelecionada;
+
+    if (tecla == ALLEGRO_KEY_BACKSPACE)
+    {
+        if (mural->ordem[destino] != 0)
+        {
+            mural->ordem[destino] = 0;
+            mural->preenchidos--;
+        }
+        return;
+    }
+
+    if (tecla != ALLEGRO_KEY_SPACE)
+    {
+        return;
+    }
+
+    int numeroDocumento = mural->selecionado + 1;
+
+    if (mural->ordem[destino] == numeroDocumento)
+    {
+        return;
+    }
+
+    for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++)
+    {
+        if (mural->ordem[i] == numeroDocumento)
+        {
+            mural->ordem[i] = 0;
+            mural->preenchidos--;
+            break;
+        }
+    }
+
+    if (mural->ordem[destino] == 0)
+    {
+        mural->preenchidos++;
+    }
+
+    mural->ordem[destino] = numeroDocumento;
+    mural->erro = 0;
+
+    if (mural->preenchidos < TOTAL_DOCUMENTOS_SALA3)
+    {
+        return;
+    }
+
+    for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++)
+    {
+        if (mural->ordem[i] != ordemCorreta[i])
+        {
+            perderVida(jogador);
+
+            for (int j = 0; j < TOTAL_DOCUMENTOS_SALA3; j++)
+            {
+                mural->ordem[j] = 0;
+            }
+
+            mural->preenchidos = 0;
+            mural->erro = 1;
+            return;
+        }
+    }
+
+    mural->aberto = 0;
+    jogador->sala = 4;
+}
+
+void desenharMuralSala3(const MuralSala3 *mural, ALLEGRO_FONT *fonte)
+{
+    const int molduraX[TOTAL_DOCUMENTOS_SALA3] = {565, 647, 726, 565, 647, 726};
+    const int molduraY[TOTAL_DOCUMENTOS_SALA3] = {204, 204, 204, 270, 270, 270};
+    const char *teclasMoldura[TOTAL_DOCUMENTOS_SALA3] = {"Q", "W", "E", "A", "S", "D"};
+    ALLEGRO_COLOR texto = al_map_rgb(235, 209, 153);
+    ALLEGRO_COLOR destaque = al_map_rgb(255, 190, 75);
+
+    for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++)
+    {
+        int numeroDocumento = mural->ordem[i];
+
+        if (numeroDocumento != 0)
+        {
+            ALLEGRO_BITMAP *imagem = mural->miniaturas[numeroDocumento - 1];
+
+            al_draw_scaled_bitmap(imagem,
+                                  0, 0, al_get_bitmap_width(imagem), al_get_bitmap_height(imagem),
+                                  molduraX[i] - 16, molduraY[i] - 20, 32, 40, 0);
+        }
+        else
+        {
+            al_draw_text(fonte, texto, molduraX[i], molduraY[i] - 10,
+                         ALLEGRO_ALIGN_CENTER, teclasMoldura[i]);
+        }
+
+        if (i == mural->molduraSelecionada)
+        {
+            al_draw_rectangle(molduraX[i] - 26, molduraY[i] - 22,
+                              molduraX[i] + 26, molduraY[i] + 22,
+                              destaque, 2);
+        }
+    }
+
+    al_draw_filled_rectangle(260, 440, 1020, 700, al_map_rgb(23, 18, 14));
+
+    al_draw_text(fonte, texto, 640, 452, ALLEGRO_ALIGN_CENTER,
+                 "Ordene por data. Quando os periodos se sobrepuserem, siga o percurso.");
+
+    for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++)
+    {
+        int x = 361 + i * 100;
+        int usado = 0;
+        ALLEGRO_BITMAP *imagem = mural->miniaturas[i];
+
+        for (int j = 0; j < TOTAL_DOCUMENTOS_SALA3; j++)
+        {
+            if (mural->ordem[j] == i + 1)
+            {
+                usado = 1;
+                break;
+            }
+        }
+
+        if (i == mural->selecionado)
+        {
+            al_draw_rectangle(x - 4, 486, x + 62, 568, destaque, 2);
+        }
+
+        al_draw_scaled_bitmap(imagem,
+                              0, 0, al_get_bitmap_width(imagem), al_get_bitmap_height(imagem),
+                              x, 490, 58, 73, 0);
+
+        al_draw_textf(fonte, texto, x + 29, 575, ALLEGRO_ALIGN_CENTER,
+                      "%d%s", i + 1, usado ? " OK" : "");
+    }
+
+    al_draw_text(fonte, texto, 640, 610, ALLEGRO_ALIGN_CENTER,
+                 "1 a 6: papel | QWE / ASD: moldura | R: ler");
+    al_draw_text(fonte, texto, 640, 636, ALLEGRO_ALIGN_CENTER,
+                 "Espaco: colocar | Backspace: retirar");
+
+    if (mural->erro)
+    {
+        al_draw_text(fonte, al_map_rgb(255, 150, 130),
+                     640, 662, ALLEGRO_ALIGN_CENTER,
+                     "Ordem incorreta. Mural vazio. Tente novamente.");
+    }
+}
+
+// Desenha a sala 3 com o jogador, o fundo e o HUD
 
 void desenharSala3(Jogador *jogador, ALLEGRO_BITMAP *fundoGalpao,
                    ALLEGRO_BITMAP *spritesheet, ALLEGRO_FONT *fonte,
@@ -1587,10 +1838,19 @@ void desenharSala3(Jogador *jogador, ALLEGRO_BITMAP *fundoGalpao,
     desenharJogador(jogador, spritesheet);
     desenharHUD(jogador, fonte);
 
-    al_draw_textf(fonte, al_map_rgb(235, 209, 153),
-                  LARGURA_TELA / 2, 90, ALLEGRO_ALIGN_CENTER,
-                  "Documentos %d/%d | Espaco para pegar",
-                  totalColetado, TOTAL_DOCUMENTOS_SALA3);
+    if (totalColetado == TOTAL_DOCUMENTOS_SALA3)
+    {
+        al_draw_text(fonte, al_map_rgb(235, 209, 153),
+                     LARGURA_TELA / 2, 90, ALLEGRO_ALIGN_CENTER,
+                     "6/6 documentos. Va ate o mural e aperte Espaco.");
+    }
+    else
+    {
+        al_draw_textf(fonte, al_map_rgb(235, 209, 153),
+                      LARGURA_TELA / 2, 90, ALLEGRO_ALIGN_CENTER,
+                      "Documentos %d/%d | Espaco para pegar",
+                      totalColetado, TOTAL_DOCUMENTOS_SALA3);
+    }
 }
 
 int main(int argc, char *argv[])
@@ -1844,16 +2104,9 @@ int main(int argc, char *argv[])
                 {
                     teclasSala2(&sala2, &jogador, tecla);
                 }
-                else if (jogador.sala == 3 && tecla == ALLEGRO_KEY_SPACE)
+                else if (jogador.sala == 3)
                 {
-                    if (muralSala3.leitura >= 0)
-                    {
-                        muralSala3.leitura = -1;
-                    }
-                    else
-                    {
-                        muralSala3.leitura = coletarDocumentoSala3(documentosSala3, &jogador);
-                    }
+                    teclasSala3(documentosSala3, &muralSala3, &jogador, tecla);
                 }
             }
         }
@@ -1898,7 +2151,9 @@ int main(int argc, char *argv[])
                 {
                     fundoGalpao = al_load_bitmap("assets/sala03_galpao.png");
 
-                    if (fundoGalpao != NULL && carregarDocumentosSala3(documentosSala3))
+                    if (fundoGalpao != NULL &&
+                        carregarDocumentosSala3(documentosSala3) &&
+                        carregarMiniaturasSala3(&muralSala3))
                     {
                         fprintf(stderr, "TESTE: galpao carregado, entrando na Sala 3\n");
                         jogador.sala = 3;
@@ -1916,16 +2171,26 @@ int main(int argc, char *argv[])
             }
             else if (jogador.sala == 3)
             {
-                al_get_keyboard_state(&teclado);
-                moverJogador(&jogador, &teclado);
+                if (!muralSala3.aberto && muralSala3.leitura < 0)
+                {
+                    al_get_keyboard_state(&teclado);
+                    moverJogador(&jogador, &teclado);
 
-                // Limita os pés do jogador ao corredor central do galpão.
-                if (jogador.x < 315)
-                    jogador.x = 315;
-                if (jogador.x > 980)
-                    jogador.x = 980;
-                if (jogador.y < 415)
-                    jogador.y = 415;
+                    if (jogador.x < 315)
+                        jogador.x = 315;
+                    if (jogador.x > 980)
+                        jogador.x = 980;
+                    if (jogador.y < 415)
+                        jogador.y = 415;
+                }
+                else
+                {
+                    jogador.frame = 0;
+                }
+            }
+            else if (jogador.sala == 4)
+            {
+                jogador.frame = 0;
             }
             else
             {
@@ -1982,6 +2247,10 @@ int main(int argc, char *argv[])
             else if (jogador.sala == 3)
             {
                 desenharSala3(&jogador, fundoGalpao, spritesheet, fonte, documentosSala3);
+                if (muralSala3.aberto)
+                {
+                    desenharMuralSala3(&muralSala3, fonte);
+                }
                 if (muralSala3.leitura >= 0)
                 {
                     ALLEGRO_BITMAP *imagem = documentosSala3[muralSala3.leitura].imagemChao;
@@ -1996,6 +2265,16 @@ int main(int argc, char *argv[])
                                  "Espaco para fechar o documento");
                 }
             }
+
+            else if (jogador.sala == 4)
+            {
+                al_clear_to_color(al_map_rgb(23, 18, 14));
+                desenharHUD(&jogador, fonte);
+                al_draw_text(fonte, al_map_rgb(235, 209, 153),
+                             LARGURA_TELA / 2, ALTURA_TELA / 2,
+                             ALLEGRO_ALIGN_CENTER, "Sala 4");
+            }
+
             else
             {
                 desenharCenario(fundo);
@@ -2038,6 +2317,11 @@ int main(int argc, char *argv[])
         if (documentosSala3[i].imagemChao != NULL)
         {
             al_destroy_bitmap(documentosSala3[i].imagemChao);
+        }
+
+        if (muralSala3.miniaturas[i] != NULL)
+        {
+            al_destroy_bitmap(muralSala3.miniaturas[i]);
         }
     }
     al_destroy_display(tela);
