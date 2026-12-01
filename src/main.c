@@ -2751,6 +2751,17 @@ void iniciarSala5(Sala5 *s, Jogador *j)
     iniciarFase5(s, j, ESTADO5_FABRICA);
 }
 
+// erro na sala 5: perderVida ja faz o flash vermelho e tira 1 vida.
+// se as vidas zeraram, ela devolve 1 e a gente restaura a fase atual (checkpoint)
+void errar5(Sala5 *s, Jogador *j)
+{
+    s->vidasPerdidas++;
+    if (perderVida(j))
+    {
+        iniciarFase5(s, j, s->checkpoint);
+    }
+}
+
 // moverJogadorSala5: limita o jogador a nao sair da tela e a nao atravessar o teto do subsolo
 void moverJogadorSala5(Jogador *j, ALLEGRO_KEYBOARD_STATE *teclado)
 {
@@ -2762,8 +2773,27 @@ void atualizarSala5(Sala5 *s, Jogador *j)
 {
     s->tempo++;
     if (s->erroTempo > 0) s->erroTempo--;
-    //
+    if (s->estado == ESTADO5_FABRICA)
+    {
+        s->semProgresso++;
+        s->cicloCapataz = (s->cicloCapataz + 1) % CAP5_CICLO;
+        if (s->cicloCapataz == 0) s->punido = 0;
+
+        // capataz olhando e o jogador NAO esta agachado (Shift): perde 1 vida, uma vez por olhada
+        if (s->cicloCapataz >= CAP5_OLHAR && !s->punido && !j->furtivo)
+        {
+            s->punido = 1;
+            errar5(s, j);
+        }
+    }
 }
+
+void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte);
+void desenharCapataz5(Sala5 *s, Imagens5 *im, ALLEGRO_FONT *fonte);
+void desenharIcone5(Jogador *j, Sala5 *s, ALLEGRO_FONT *fonte);
+void desenharProgresso5(Sala5 *s, ALLEGRO_FONT *fonte);
+void desenharPainel5(Sala5 *s, ALLEGRO_FONT *fonte);
+void desenharAviso5(Sala5 *s, ALLEGRO_FONT *fonte);
 
 void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spritesheet,
                    ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo, ALLEGRO_FONT *fonteDescricao)
@@ -2771,13 +2801,15 @@ void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spriteshe
     if (s->subsolo) desenharCenario(im->subsolo);
     else desenharCenario(im->fabrica);
 
-  
+    desenharObjetos5(s, fonte);
+    desenharCapataz5(s, im, fonte);
     desenharJogador(j, spritesheet);
-    
+    desenharIcone5(j, s, fonte);
     desenharHUD(j, fonte);
-    
+    desenharProgresso5(s, fonte);
+    desenharPainel5(s, fonte);
+    desenharAviso5(s, fonte);
     desenharIdentidade(fonteTitulo, fonteDescricao);
-    
     desenharFlash(j);               // flash vermelho ao perder vida
     
 }
@@ -2859,6 +2891,22 @@ void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte)
         }
     }
     
+}
+
+void desenharCapataz5(Sala5 *s, Imagens5 *im, ALLEGRO_FONT *fonte)
+{
+    int olhando = (s->cicloCapataz >= CAP5_OLHAR);
+    int frame = olhando ? 1 : 0;
+
+    if (s->subsolo || s->estado == ESTADO5_BOMBARDEIO) return;
+    al_draw_scaled_bitmap(im->capataz, frame * FRAME_LARG, 0, FRAME_LARG, FRAME_ALT,
+                          CAP5_X - DESENHO_LARG / 2, CAP5_Y - DESENHO_ALT,
+                          DESENHO_LARG, DESENHO_ALT, 0);
+    if (s->cicloCapataz >= CAP5_AVISO && s->estado == ESTADO5_FABRICA)
+    {
+        al_draw_text(fonte, olhando ? al_map_rgb(200, 60, 50) : al_map_rgb(240, 210, 120),
+                     CAP5_X, CAP5_Y - DESENHO_ALT - 30, ALLEGRO_ALIGN_CENTER, "SEGURE [SHIFT]");
+    }
 }
 
 void desenharIcone5(Jogador *j, Sala5 *s, ALLEGRO_FONT *fonte)
@@ -3201,6 +3249,10 @@ int main(void)
                 else if (jogador.sala == 4)
                 {
                     teclasSala4(&sala4, &jogador, tecla);
+                }
+                else if (jogador.sala == 5)
+                {
+                    teclasSala5(&sala5, &jogador, tecla);
                 }
             }
         }
