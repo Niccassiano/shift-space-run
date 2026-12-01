@@ -2712,6 +2712,15 @@ int perto5(Jogador *j, float x, float y, float raio)
     return dx * dx + dy * dy <= raio * raio;
 }
 
+// escombro volta para o topo com um novo alvo da tabela
+void novoEscombro5(Sala5 *s, int i)
+{
+    s->escombros[i].alvoX = TAB5_X[s->padrao % 8];
+    s->escombros[i].alvoY = TAB5_Y[s->padrao % 8];
+    s->escombros[i].y = -40;
+    s->padrao++;
+}
+
 
 
 // prepara uma fase. Tambem e o CHECKPOINT: restaura a fase dentro da mesma sala
@@ -2734,8 +2743,17 @@ void iniciarFase5(Sala5 *s, Jogador *j, int fase)
         s->punido = 0;         
         j->x = 150; j->y = 620;
     }
-    
-    
+    else if (fase == ESTADO5_BOMBARDEIO)
+    {
+        s->protecao = 0;
+        s->padrao = 0;
+        for (i = 0; i < TOTAL_ESCOMBROS5; i++)
+        {
+            novoEscombro5(s, i);
+            s->escombros[i].y = -40 - i * 60;   // cada um cai em um momento
+        }
+        j->x = 100; j->y = 600;
+    }
 
     j->direcao = 0; j->frame = 0; j->contador = 0;
 }
@@ -2786,9 +2804,30 @@ void atualizarSala5(Sala5 *s, Jogador *j)
             errar5(s, j);
         }
     }
+    else if (s->estado == ESTADO5_BOMBARDEIO)
+    {
+        int i;
+        if (s->protecao > 0) s->protecao--;
+        for (i = 0; i < TOTAL_ESCOMBROS5; i++)
+        {
+            Escombro5 *e = &s->escombros[i];
+            e->y = e->y + ESC5_VEL;
+            if (e->y >= e->alvoY)   // chegou no chao
+            {
+                if (s->protecao == 0 && perto5(j, e->alvoX, e->alvoY, ESC5_RAIO))
+                {
+                    s->protecao = ESC5_PROTECAO;
+                    errar5(s, j);
+                    return;
+                }
+                novoEscombro5(s, i);
+            }
+        }
+    }
 }
 
 void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte);
+void desenharBombardeio5(Sala5 *s);
 void desenharCapataz5(Sala5 *s, Imagens5 *im, ALLEGRO_FONT *fonte);
 void desenharIcone5(Jogador *j, Sala5 *s, ALLEGRO_FONT *fonte);
 void desenharProgresso5(Sala5 *s, ALLEGRO_FONT *fonte);
@@ -2801,6 +2840,7 @@ void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spriteshe
     if (s->subsolo) desenharCenario(im->subsolo);
     else desenharCenario(im->fabrica);
 
+    desenharBombardeio5(s);
     desenharObjetos5(s, fonte);
     desenharCapataz5(s, im, fonte);
     desenharJogador(j, spritesheet);
@@ -2826,6 +2866,7 @@ int estacaoPerto5(Jogador *j, Sala5 *s)
 int pertoDeAlgo5(Jogador *j, Sala5 *s)
 {
     if (s->estado == ESTADO5_FABRICA && estacaoPerto5(j, s) != -1) return 1;
+    if (s->estado == ESTADO5_BOMBARDEIO && perto5(j, ALCAPAO5_X, ALCAPAO5_Y, RAIO5 + 20)) return 1;
     return 0;
 }
 
@@ -2853,10 +2894,16 @@ void interagirSala5(Sala5 *s, Jogador *j)
     }
     else if (s->estado == ESTADO5_LENDO)
     {
-        
-        s->estado = ESTADO5_FABRICA;
+        if (s->proxima == TOTAL_ESTACOES5)
+            iniciarFase5(s, j, ESTADO5_BOMBARDEIO);
+        else
+            s->estado = ESTADO5_FABRICA;
     }
-    
+    else if (s->estado == ESTADO5_BOMBARDEIO)
+    {
+        if (perto5(j, ALCAPAO5_X, ALCAPAO5_Y, RAIO5 + 20))
+            iniciarFase5(s, j, ESTADO5_SUBSOLO);   // [C6]
+    }
 }
 
 void teclasSala5(Sala5 *s, Jogador *j, int tecla)
@@ -2890,7 +2937,27 @@ void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte)
             else desenharMarcador5(s, e->x, e->y - 110, bege);
         }
     }
-    
+    if (s->estado == ESTADO5_BOMBARDEIO)
+    {
+        desenharMarcador5(s, ALCAPAO5_X, ALCAPAO5_Y - 20, dourado);
+        al_draw_text(fonte, bege, ALCAPAO5_X, ALCAPAO5_Y - 60, ALLEGRO_ALIGN_CENTER, "ALÇAPÃO");
+    }
+}
+
+void desenharBombardeio5(Sala5 *s)
+{
+    int i;
+    if (s->estado != ESTADO5_BOMBARDEIO) return;
+    // luz de emergencia: filtro vermelho que pulsa
+    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA,
+                             al_map_rgba(120, 0, 0, 40 + ((s->tempo / 20) % 2) * 30));
+    for (i = 0; i < TOTAL_ESCOMBROS5; i++)
+    {
+        Escombro5 *e = &s->escombros[i];
+        al_draw_filled_circle(e->alvoX, e->alvoY, 28, al_map_rgba(0, 0, 0, 120));   // sombra no chao
+        al_draw_filled_rectangle(e->alvoX - 14, e->y - 14, e->alvoX + 14, e->y + 14,
+                                 al_map_rgb(90, 85, 80));                            // escombro caindo
+    }
 }
 
 void desenharCapataz5(Sala5 *s, Imagens5 *im, ALLEGRO_FONT *fonte)
