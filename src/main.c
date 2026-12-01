@@ -2782,6 +2782,154 @@ void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spriteshe
     
 }
 
+int estacaoPerto5(Jogador *j, Sala5 *s)
+{
+    int i;
+    for (i = 0; i < TOTAL_ESTACOES5; i++)
+        if (perto5(j, s->estacoes[i].x, s->estacoes[i].y, RAIO5)) return i;
+    return -1;
+}
+
+
+int pertoDeAlgo5(Jogador *j, Sala5 *s)
+{
+    if (s->estado == ESTADO5_FABRICA && estacaoPerto5(j, s) != -1) return 1;
+    return 0;
+}
+
+// chamada UMA vez a cada ESPACO
+void interagirSala5(Sala5 *s, Jogador *j)
+{
+    int i;
+    if (s->estado == ESTADO5_FABRICA)
+    {
+        i = estacaoPerto5(j, s);
+        if (i == -1) return;
+        if (i == s->proxima)
+        {
+            s->estacoes[i].ligada = 1;
+            s->proxima++;
+            s->semProgresso = 0;
+            s->estacaoAtiva = i;
+            s->estado = ESTADO5_LENDO;
+        }
+        else
+        {
+            s->aviso = "A linha ainda não aceita essa estação. Siga o caminho do material, do começo ao fim.";
+            s->erroTempo = MSG5_TEMPO;
+        }
+    }
+    else if (s->estado == ESTADO5_LENDO)
+    {
+        
+        s->estado = ESTADO5_FABRICA;
+    }
+    
+}
+
+void teclasSala5(Sala5 *s, Jogador *j, int tecla)
+{
+    if (tecla == ALLEGRO_KEY_SPACE) interagirSala5(s, j);
+    
+}
+
+void desenharMarcador5(Sala5 *s, float x, float y, ALLEGRO_COLOR cor)
+{
+    float raio = 6 + ((s->tempo / 15) % 2) * 2;
+    al_draw_filled_circle(x, y, raio, cor);
+    al_draw_circle(x, y, raio + 4, cor, 1);
+}
+
+void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    int i;
+    ALLEGRO_COLOR verde = al_map_rgb(120, 170, 100);
+    ALLEGRO_COLOR dourado = al_map_rgb(240, 210, 120);
+    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196);
+    int dica = (s->semProgresso >= DICA5) && ((s->tempo / 20) % 2 == 0);
+
+    if (s->estado == ESTADO5_FABRICA || s->estado == ESTADO5_LENDO)
+    {
+        for (i = 0; i < TOTAL_ESTACOES5; i++)
+        {
+            Estacao5 *e = &s->estacoes[i];
+            if (e->ligada) desenharMarcador5(s, e->x, e->y - 110, verde);
+            else if (i == s->proxima && dica) desenharMarcador5(s, e->x, e->y - 110, dourado);
+            else desenharMarcador5(s, e->x, e->y - 110, bege);
+        }
+    }
+    
+}
+
+void desenharIcone5(Jogador *j, Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    float x, y;
+    if (s->estado == ESTADO5_LENDO || s->estado == ESTADO5_CIFRA ||
+        s->estado == ESTADO5_CARD || s->estado == ESTADO5_PORTA) return;
+    if (!pertoDeAlgo5(j, s) || (s->tempo / 30) % 2 != 0) return;
+    x = j->x;
+    y = j->y - DESENHO_ALT - 40;
+    al_draw_filled_rectangle(x - 45, y, x + 45, y + 28, al_map_rgb(20, 20, 20));
+    al_draw_rectangle(x - 45, y, x + 45, y + 28, al_map_rgb(230, 230, 230), 2);
+    al_draw_text(fonte, al_map_rgb(230, 230, 230), x, y + 4, ALLEGRO_ALIGN_CENTER, "ESPAÇO");
+}
+
+// cartao de progresso + banner com o objetivo da fase
+void desenharProgresso5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196);
+    const char *banner = "";
+
+    al_draw_filled_rounded_rectangle(520, 104, 760, 136, 8, 8, al_map_rgba(9, 12, 16, 220));
+    al_draw_rounded_rectangle(520, 104, 760, 136, 8, 8, al_map_rgba(210, 190, 150, 150), 1);
+
+    if (s->estado == ESTADO5_FABRICA || s->estado == ESTADO5_LENDO)
+    {
+        al_draw_textf(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "ESTAÇÕES %d/%d", s->proxima, TOTAL_ESTACOES5);
+        banner = "Ligue a linha na ordem do material: do começo ao fim da produção.";
+    }
+    else if (s->estado == ESTADO5_BOMBARDEIO)
+    {
+        al_draw_text(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "CORRA!");
+        banner = "Fuja das sombras no chão e chegue ao alçapão.";
+    }
+    else if (s->estado == ESTADO5_SUBSOLO)
+    {
+        al_draw_textf(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "FRAGMENTOS %d/%d", s->coletados, TOTAL_FRAGMENTOS5);
+        banner = "Ache os 3 pedaços da chave e fale com o Tadeusz.";
+    }
+    else
+    {
+        al_draw_text(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "DECIFRE");
+    }
+
+    if (banner[0] != '\0')
+    {
+        al_draw_filled_rounded_rectangle(140, 142, 1140, 172, 8, 8, al_map_rgba(9, 12, 16, 200));
+        al_draw_text(fonte, bege, 640, 148, ALLEGRO_ALIGN_CENTER, banner);
+    }
+}
+
+void desenharPainel5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    if (s->estado != ESTADO5_LENDO) return;
+    al_draw_filled_rounded_rectangle(80, 450, LARGURA_TELA - 80, 695, 12, 12, al_map_rgba(9, 12, 16, 235));
+    al_draw_rounded_rectangle(80, 450, LARGURA_TELA - 80, 695, 12, 12, al_map_rgba(210, 190, 150, 170), 1);
+    al_draw_text(fonte, al_map_rgb(210, 190, 150), 105, 467, 0, TITULO_EST5[s->estacaoAtiva]);
+    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196), 105, 505, LARGURA_TELA - 210, 26, 0,
+                           TXT_EST5[s->estacaoAtiva]);
+    al_draw_text(fonte, al_map_rgb(150, 145, 135), LARGURA_TELA - 105, 668, ALLEGRO_ALIGN_RIGHT,
+                 "[ESPAÇO] continuar");
+}
+
+void desenharAviso5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    if (s->erroTempo <= 0 || s->estado == ESTADO5_CIFRA || s->estado == ESTADO5_LENDO) return;
+    al_draw_filled_rounded_rectangle(150, 600, 1130, 690, 10, 10, al_map_rgba(9, 12, 16, 235));
+    al_draw_rounded_rectangle(150, 600, 1130, 690, 10, 10, al_map_rgba(210, 190, 150, 170), 1);
+    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196), 640, 615, 940, 24, ALLEGRO_ALIGN_CENTER, s->aviso);
+}
+
 
 
 int main(void)
