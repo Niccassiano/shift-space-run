@@ -121,6 +121,59 @@
 // define SALA 3
 #define TOTAL_DOCUMENTOS_SALA3 6
 
+// define SALA 4
+#define ARQ_FUNDO_SALA4   "sprites/sala04/sala04_fundo.png"
+#define ARQ_MALA          "sprites/sala04/mala.png"
+#define ARQ_FICHA_CHEGADA "sprites/sala04/ficha_chegada.png"
+#define ARQ_FOTOGRAFIA    "sprites/sala04/fotografia.png"
+#define ARQ_RELAT_TRIAGEM "sprites/sala04/relatorio_triagem.png"
+#define ARQ_LISTA_REG     "sprites/sala04/lista_registros.png"
+#define ARQ_PILHA_PAPEIS  "sprites/sala04/pilha_papeis.png"
+
+#define TOTAL_IMG4   6
+#define IMG_MALA     0
+#define IMG_FICHA    1
+#define IMG_FOTO     2
+#define IMG_RELAT    3
+#define IMG_LISTA    4
+#define IMG_PILHA    5
+#define TOTAL_OBJ4     5
+#define TOTAL_DOC4     5
+#define TOTAL_PONTOS4 14
+#define MAX_INV4      12
+#define TOTAL_PERG4    5
+#define TOTAL_OPCOES4  3
+#define COLUNAS_INV4  6
+#define ESC4          0.766f
+#define LIMITE4_ESQ    40
+#define LIMITE4_DIR  1240
+#define LIMITE4_CIMA  425
+#define LIMITE4_BAIXO 700
+#define BARREIRA4_X   650
+#define RAIO4          55
+#define ESPERA4        90
+#define ESPERA_ACERTO4 50
+#define ESPERA_ERRO4   80
+#define FADE4_ENTRADA  45
+#define PORTA4_DURACAO 180
+
+#define ESTADO4_JOGANDO    0
+#define ESTADO4_MENU       1
+#define ESTADO4_LENDO      2
+#define ESTADO4_INVENTARIO 3
+#define ESTADO4_LOUSA      4
+#define ESTADO4_PERGUNTAS  5
+#define ESTADO4_CODIGO     6
+#define ESTADO4_PORTA      7
+#define ESTADO4_CONCLUIDA  8
+
+#define P4_OBJETO 0
+#define P4_LOUSA  1
+#define P4_DOC    2
+#define P4_MESA   3
+#define P4_GAVETA 4
+#define P4_PORTA  5
+
 // cria uma variavel global para a pergunta final e as opcoes de resposta, para que o jogador possa interagir com o pulpito e responder a pergunta final
 static const char *PERGUNTA_FINAL =
     "Em 1935, as Leis de Nuremberg foram anunciadas. O que elas fizeram?";
@@ -1928,6 +1981,602 @@ void desenharSala3(Jogador *jogador, ALLEGRO_BITMAP *fundoGalpao,
 
 // fim da sala 3: o jogador leu todos os documentos, colocou eles na ordem correta e abriu a porta
 
+// SALA 4
+typedef struct {
+    ALLEGRO_BITMAP *fundo;
+    ALLEGRO_BITMAP *img[TOTAL_IMG4];
+} Imagens4;
+
+typedef struct {
+    const char *titulo;
+    const char *texto;
+    int imagem;
+} Item4;
+
+typedef struct {
+    int tipo;
+    float x, y, raio;
+    int coletado;
+    Item4 item;
+    float imgX, imgY;
+    float marcaX, marcaY;
+} Ponto4;
+
+typedef struct {
+    const char *titulo;
+    const char *texto;
+    const char *opcoes[TOTAL_OPCOES4];
+    int correta;
+} Pergunta4;
+
+typedef struct {
+    int estado;
+    Ponto4 pontos[TOTAL_PONTOS4];
+    Item4 inventario[MAX_INV4];
+    int qtdInv, pontoAtivo, opcaoMenu;
+    const char *tituloAtivo, *textoAtivo;
+    char buffer[240];
+    int voltaInventario, cursorInv, colhidosObj, colhidosDoc;
+    int lousaResolvida, dossieConcluido;
+    int lousa[TOTAL_OBJ4], qtdColocados, cursorLousa;
+    int pergunta, opcaoP, espera, acertou, reiniciar;
+    int tempo, tempoPorta;
+} Sala4;
+
+static const char *TXT_MALA4 =
+    "Antes de qualquer registro no campo, os deportados chegavam trazendo suas malas e pertences pessoais. "
+    "A viagem até Auschwitz-Birkenau marcava o início de um processo de separação de suas vidas anteriores.";
+static const char *TXT_FICHA4 =
+    "Depois da viagem, informações sobre o transporte e a chegada dos deportados eram registradas em documentos. "
+    "Essas fichas faziam parte da organização burocrática das deportações.";
+static const char *TXT_FOTO4 =
+    "Na plataforma de chegada, os deportados eram separados em grupos por oficiais SS. "
+    "Esse processo ficou conhecido como seleção e determinava destinos diferentes para as pessoas.";
+static const char *TXT_TRIAGEM4 =
+    "Após a chegada e a separação, os oficiais SS realizavam avaliações desumanas, impondo destinos diferentes aos deportados. "
+    "Muitas dessas decisões envolviam a possibilidade de permanecer no campo como prisioneiro ou ser enviado diretamente à morte.";
+static const char *TXT_LISTA4 =
+    "Depois da seleção, as pessoas admitidas como prisioneiras eram registradas no campo e recebiam números de identificação. "
+    "Nem todos os deportados passavam por esse registro.";
+static const char *TXT_DOC4[TOTAL_DOC4] = {
+    "Os prisioneiros admitidos no campo recebiam números de identificação, utilizados nos registros e no controle administrativo.",
+    "Os blocos possuíam registros administrativos que documentavam informações sobre seu funcionamento e suas atividades.",
+    "Documentos históricos registraram experimentos médicos realizados por médicos nazistas sem o consentimento das pessoas submetidas a essas práticas, violando princípios fundamentais da dignidade humana.",
+    "Os relatos dos sobreviventes ajudam a preservar a memória das vítimas e documentar acontecimentos vivenciados nos campos.",
+    "Após o fim da guerra, documentos e testemunhos foram utilizados em investigações e julgamentos para esclarecer os crimes cometidos e responsabilizar os envolvidos."
+};
+static const char *TITULO_DOC4[TOTAL_DOC4] = {
+    "Ficha de identificação", "Registro administrativo do bloco",
+    "Relatório sobre experimentos", "Testemunho de sobrevivente",
+    "Documento de investigação posterior"
+};
+static const char *EVENTOS4[TOTAL_OBJ4] = {
+    "Mala", "Ficha de chegada", "Fotografia", "Relatório de triagem", "Lista numerada"
+};
+static const int LISTA_EVENTOS4[TOTAL_OBJ4] = {3, 0, 4, 2, 1};
+static const Pergunta4 PERGUNTAS4[TOTAL_PERG4] = {
+    {"Ficha de identificação", "Uma ficha apresenta o número de identificação de um prisioneiro admitido em Auschwitz. O que esse documento representa?",
+     {"Um documento utilizado para identificar e controlar os prisioneiros.", "Um comprovante de liberdade concedida pelo campo.", "Uma autorização para que o prisioneiro retornasse à sua família."}, 0},
+    {"Registro administrativo do bloco", "O registro administrativo apresenta informações sobre o funcionamento do bloco. O que podemos compreender por meio dele?",
+     {"Que o bloco funcionava sem qualquer organização.", "Que existiam registros e procedimentos administrativos dentro do campo.", "Que os documentos eram utilizados exclusivamente para correspondências familiares."}, 1},
+    {"Relatório sobre experimentos", "Os relatórios sobre experimentos médicos realizados por médicos nazistas revelam qual violação?",
+     {"A falta de equipamentos modernos nos hospitais.", "A ausência de consentimento e o desrespeito à dignidade humana.", "A dificuldade de organizar os registros dos pacientes."}, 1},
+    {"Testemunho de sobrevivente", "Por que os testemunhos dos sobreviventes são importantes para compreender o que aconteceu nos campos?",
+     {"Porque substituem todos os documentos históricos.", "Porque apresentam relatos pessoais que ajudam a documentar e compreender os acontecimentos.", "Porque serviam como registros administrativos dos oficiais SS."}, 1},
+    {"Documento de investigação posterior", "Após a Segunda Guerra Mundial, documentos e testemunhos foram utilizados em investigações e julgamentos. Qual era a importância dessas evidências?",
+     {"Apagar os acontecimentos registrados durante a guerra.", "Responsabilizar os envolvidos e documentar os crimes cometidos.", "Reorganizar os registros administrativos dos campos."}, 1}
+};
+static const char *CODIGO_TEXTO1_4 =
+    "Durante a Segunda Guerra Mundial, médicos nazistas realizaram experimentos em seres humanos sem consentimento. "
+    "Após a guerra, o julgamento desses médicos contribuiu para a formulação do Código de Nuremberg, em 1947.";
+static const char *CODIGO_TEXTO2_4 =
+    "Esse código estabeleceu princípios éticos para pesquisas envolvendo seres humanos, destacando a importância do consentimento voluntário.";
+static const Item4 ITEM_CARTAO4 = {
+    "Cartão de Registro e Trabalho",
+    "Cartão usado para controlar o registro e o trabalho dos prisioneiros. Atenção: este item é fictício, foi criado só para a progressão do jogo e não é um documento histórico real.",
+    -1
+};
+
+int carregarImagens4(Imagens4 *im) {
+    const char *arquivos[TOTAL_IMG4] = {ARQ_MALA, ARQ_FICHA_CHEGADA, ARQ_FOTOGRAFIA,
+        ARQ_RELAT_TRIAGEM, ARQ_LISTA_REG, ARQ_PILHA_PAPEIS};
+    int i;
+    im->fundo = al_load_bitmap(ARQ_FUNDO_SALA4);
+    if (im->fundo == NULL) {
+        fprintf(stderr, "Erro ao carregar o fundo da Sala 4: %s\n", ARQ_FUNDO_SALA4);
+        return 0;
+    }
+    for (i = 0; i < TOTAL_IMG4; i++) {
+        im->img[i] = al_load_bitmap(arquivos[i]);
+        if (im->img[i] == NULL) {
+            fprintf(stderr, "Erro ao carregar imagem da Sala 4: %s\n", arquivos[i]);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+void liberarImagens4(Imagens4 *im) {
+    int i;
+    for (i = 0; i < TOTAL_IMG4; i++) {
+        if (im->img[i] != NULL) al_destroy_bitmap(im->img[i]);
+        im->img[i] = NULL;
+    }
+    if (im->fundo != NULL) al_destroy_bitmap(im->fundo);
+    im->fundo = NULL;
+}
+
+void definirPonto4(Ponto4 *p, int tipo, float x, float y, float raio) {
+    p->tipo = tipo; p->x = x; p->y = y; p->raio = raio; p->coletado = 0;
+    p->item.titulo = ""; p->item.texto = ""; p->item.imagem = -1;
+    p->imgX = p->imgY = p->marcaX = p->marcaY = 0;
+}
+
+void definirObjeto4(Ponto4 *p, float x, const char *titulo, const char *texto, int imagem) {
+    definirPonto4(p, P4_OBJETO, x, 430, RAIO4);
+    p->item.titulo = titulo; p->item.texto = texto; p->item.imagem = imagem;
+    p->imgX = x; p->imgY = 297;
+}
+
+void definirDoc4(Ponto4 *p, float x, float y, float mx, float my, int indice) {
+    definirPonto4(p, P4_DOC, x, y, RAIO4);
+    p->item.titulo = TITULO_DOC4[indice]; p->item.texto = TXT_DOC4[indice];
+    p->item.imagem = IMG_PILHA; p->marcaX = mx; p->marcaY = my;
+}
+
+void iniciarSala4(Sala4 *s) {
+    int i;
+    memset(s, 0, sizeof(*s));
+    s->estado = ESTADO4_JOGANDO; s->pontoAtivo = -1;
+    s->tituloAtivo = ""; s->textoAtivo = "";
+    for (i = 0; i < TOTAL_OBJ4; i++) s->lousa[i] = -1;
+    definirObjeto4(&s->pontos[0], 98, "Mala", TXT_MALA4, IMG_MALA);
+    definirObjeto4(&s->pontos[1], 152, "Lista numerada", TXT_LISTA4, IMG_LISTA);
+    definirObjeto4(&s->pontos[2], 205, "Fotografia", TXT_FOTO4, IMG_FOTO);
+    definirObjeto4(&s->pontos[3], 259, "Relatório de triagem", TXT_TRIAGEM4, IMG_RELAT);
+    definirObjeto4(&s->pontos[4], 313, "Ficha de chegada", TXT_FICHA4, IMG_FICHA);
+    definirPonto4(&s->pontos[5], P4_LOUSA, 482, 430, 85);
+    definirDoc4(&s->pontos[6], 690, 430, 652, 250, 0);
+    definirDoc4(&s->pontos[7], 780, 430, 752, 260, 1);
+    definirDoc4(&s->pontos[8], 885, 430, 932, 215, 2);
+    definirDoc4(&s->pontos[9], 1040, 560, 1141, 520, 3);
+    definirDoc4(&s->pontos[10], 1090, 685, 1205, 640, 4);
+    definirPonto4(&s->pontos[11], P4_MESA, 990, 430, RAIO4);
+    definirPonto4(&s->pontos[12], P4_GAVETA, 1110, 430, RAIO4);
+    s->pontos[12].marcaX = 1112; s->pontos[12].marcaY = 280;
+    definirPonto4(&s->pontos[13], P4_PORTA, 1228, 440, RAIO4);
+    s->pontos[13].marcaX = 1245; s->pontos[13].marcaY = 300;
+}
+
+int bloqueado4(float x, float y) {
+    if (x < 142 && y > 463) return 1;
+    if (x > 1069 && x < 1214 && y > 500 && y < 613) return 1;
+    if (x > 1145 && y > 600) return 1;
+    if (x > 1233 && y > 486) return 1;
+    return 0;
+}
+
+void moverJogadorSala4(Jogador *j, int lousaResolvida, ALLEGRO_KEYBOARD_STATE *teclado) {
+    float vel = j->velocidade, nx = j->x, ny = j->y;
+    float limiteDir = lousaResolvida ? LIMITE4_DIR : BARREIRA4_X;
+    int andando = 0, trocaFrame = 10;
+    if (al_key_down(teclado, ALLEGRO_KEY_LSHIFT) || al_key_down(teclado, ALLEGRO_KEY_RSHIFT)) {
+        j->furtivo = 1; vel /= 2; trocaFrame = 20;
+    } else j->furtivo = 0;
+    if (al_key_down(teclado, ALLEGRO_KEY_LEFT) || al_key_down(teclado, ALLEGRO_KEY_A)) { nx -= vel; j->direcao = 1; andando = 1; }
+    if (al_key_down(teclado, ALLEGRO_KEY_RIGHT) || al_key_down(teclado, ALLEGRO_KEY_D)) { nx += vel; j->direcao = 3; andando = 1; }
+    if (al_key_down(teclado, ALLEGRO_KEY_UP) || al_key_down(teclado, ALLEGRO_KEY_W)) { ny -= vel; j->direcao = 2; andando = 1; }
+    if (al_key_down(teclado, ALLEGRO_KEY_DOWN) || al_key_down(teclado, ALLEGRO_KEY_S)) { ny += vel; j->direcao = 0; andando = 1; }
+    if (nx < LIMITE4_ESQ) nx = LIMITE4_ESQ;
+    if (nx > limiteDir) nx = limiteDir;
+    if (ny < LIMITE4_CIMA) ny = LIMITE4_CIMA;
+    if (ny > LIMITE4_BAIXO) ny = LIMITE4_BAIXO;
+    if (!bloqueado4(nx, j->y)) j->x = nx;
+    if (!bloqueado4(j->x, ny)) j->y = ny;
+    if (andando) {
+        j->contador++;
+        if (j->frame == 0) j->frame = 1;
+        if (j->contador >= trocaFrame) { j->contador = 0; j->frame = (j->frame == 1) ? 2 : 1; }
+    } else { j->frame = 0; j->contador = 0; }
+}
+
+void mostrarAviso4(Sala4 *s, const char *titulo, const char *texto) {
+    s->tituloAtivo = titulo; s->textoAtivo = texto;
+    s->voltaInventario = 0; s->estado = ESTADO4_LENDO;
+}
+
+int pontoDisponivel4(Sala4 *s, Ponto4 *p) {
+    if (p->tipo == P4_OBJETO || p->tipo == P4_DOC) return !p->coletado;
+    if (p->tipo == P4_LOUSA) return !s->lousaResolvida;
+    if (p->tipo == P4_MESA) return !s->dossieConcluido;
+    if (p->tipo == P4_GAVETA) return !p->coletado;
+    return 1;
+}
+
+int pontoProximo4(Jogador *j, Sala4 *s) {
+    int i, melhor = -1;
+    float menor = 0;
+    for (i = 0; i < TOTAL_PONTOS4; i++) {
+        float dx = j->x - s->pontos[i].x, dy = j->y - s->pontos[i].y;
+        float d = dx * dx + dy * dy;
+        if (pontoDisponivel4(s, &s->pontos[i]) && d <= s->pontos[i].raio * s->pontos[i].raio &&
+            (melhor == -1 || d < menor)) { melhor = i; menor = d; }
+    }
+    return melhor;
+}
+
+void guardarItem4(Sala4 *s, Item4 item) {
+    if (s->qtdInv < MAX_INV4) s->inventario[s->qtdInv++] = item;
+}
+
+void interagirSala4(Sala4 *s, Jogador *j) {
+    int i = pontoProximo4(j, s);
+    Ponto4 *p;
+    if (i == -1) return;
+    p = &s->pontos[i]; s->pontoAtivo = i;
+    if (p->tipo == P4_OBJETO || p->tipo == P4_DOC) { s->opcaoMenu = 0; s->estado = ESTADO4_MENU; }
+    else if (p->tipo == P4_LOUSA) {
+        if (s->colhidosObj < TOTAL_OBJ4) {
+            snprintf(s->buffer, sizeof(s->buffer), "A lousa ainda está bloqueada. Inspecione e recolha os 5 objetos da mesa para liberar. Faltam %d.", TOTAL_OBJ4 - s->colhidosObj);
+            mostrarAviso4(s, "Lousa bloqueada", s->buffer);
+        } else { s->cursorLousa = 0; s->espera = 0; s->estado = ESTADO4_LOUSA; }
+    } else if (p->tipo == P4_MESA) {
+        if (s->colhidosDoc < TOTAL_DOC4) {
+            snprintf(s->buffer, sizeof(s->buffer), "O dossiê ainda não abre. Procure os 5 documentos do bloco médico e recolha todos. Faltam %d.", TOTAL_DOC4 - s->colhidosDoc);
+            mostrarAviso4(s, "Mesa do dossiê", s->buffer);
+        } else { s->opcaoP = 0; s->espera = 0; s->estado = ESTADO4_PERGUNTAS; }
+    } else if (p->tipo == P4_GAVETA) {
+        if (!s->dossieConcluido) mostrarAviso4(s, "Gaveta de arquivos", "A gaveta está trancada. Termine o dossiê na mesa para conseguir abrir.");
+        else {
+            guardarItem4(s, ITEM_CARTAO4); p->coletado = 1;
+            mostrarAviso4(s, "Cartão de Registro e Trabalho", "Você recolheu o Cartão de Registro e Trabalho e ele foi para o inventário. A porta de saída foi liberada!");
+        }
+    } else if (p->tipo == P4_PORTA) {
+        if (!s->pontos[12].coletado) mostrarAviso4(s, "Porta de saída", "A porta está trancada. Você precisa do Cartão de Registro e Trabalho, que fica na gaveta de arquivos.");
+        else { s->tempoPorta = 0; s->estado = ESTADO4_PORTA; }
+    }
+}
+
+void confirmarMenu4(Sala4 *s) {
+    Ponto4 *p = &s->pontos[s->pontoAtivo];
+    if (s->opcaoMenu == 0) {
+        s->tituloAtivo = p->item.titulo; s->textoAtivo = p->item.texto;
+        s->voltaInventario = 0; s->estado = ESTADO4_LENDO;
+    } else {
+        guardarItem4(s, p->item); p->coletado = 1; s->estado = ESTADO4_JOGANDO;
+        if (p->tipo == P4_OBJETO) {
+            s->colhidosObj++;
+            if (s->colhidosObj == TOTAL_OBJ4) mostrarAviso4(s, "Lousa liberada", "Você recolheu os 5 objetos. A lousa foi liberada. Se esquecer alguma informação, aperte [I], escolha um objeto no inventário e inspecione de novo.");
+        } else {
+            s->colhidosDoc++;
+            if (s->colhidosDoc == TOTAL_DOC4) mostrarAviso4(s, "Dossiê liberado", "Você recolheu os 5 documentos. A mesa do dossiê foi liberada: vá até ela e aperte [ESPAÇO].");
+        }
+    }
+}
+
+void abrirInventario4(Sala4 *s) { s->cursorInv = 0; s->estado = ESTADO4_INVENTARIO; }
+
+int montarRestantes4(Sala4 *s, int rest[]) {
+    int i, k, n = 0;
+    for (i = 0; i < TOTAL_OBJ4; i++) {
+        int ev = LISTA_EVENTOS4[i], usado = 0;
+        for (k = 0; k < s->qtdColocados; k++) if (s->lousa[k] == ev) usado = 1;
+        if (!usado) rest[n++] = ev;
+    }
+    return n;
+}
+
+void limparLousa4(Sala4 *s) {
+    int i;
+    for (i = 0; i < TOTAL_OBJ4; i++) s->lousa[i] = -1;
+    s->qtdColocados = 0; s->cursorLousa = 0;
+}
+
+void colocarEvento4(Sala4 *s, Jogador *j) {
+    int rest[TOTAL_OBJ4], n, i;
+    if (s->espera > 0) return;
+    n = montarRestantes4(s, rest);
+    if (n == 0) return;
+    if (s->cursorLousa >= n) s->cursorLousa = n - 1;
+    s->lousa[s->qtdColocados++] = rest[s->cursorLousa];
+    if (s->cursorLousa > n - 2) s->cursorLousa = 0;
+    if (s->qtdColocados == TOTAL_OBJ4) {
+        s->acertou = 1;
+        for (i = 0; i < TOTAL_OBJ4; i++) if (s->lousa[i] != i) s->acertou = 0;
+        if (!s->acertou) s->reiniciar = perderVida(j);
+        s->espera = ESPERA4;
+    }
+}
+
+void tirarEvento4(Sala4 *s) {
+    if (s->espera == 0 && s->qtdColocados > 0) {
+        s->lousa[--s->qtdColocados] = -1; s->cursorLousa = 0;
+    }
+}
+
+void confirmarPergunta4(Sala4 *s, Jogador *j) {
+    if (s->espera > 0) return;
+    s->acertou = (s->opcaoP == PERGUNTAS4[s->pergunta].correta);
+    if (s->acertou) s->espera = ESPERA_ACERTO4;
+    else { s->espera = ESPERA_ERRO4; s->reiniciar = perderVida(j); }
+}
+
+void teclasSala4(Sala4 *s, Jogador *j, int tecla) {
+    int esq = tecla == ALLEGRO_KEY_LEFT || tecla == ALLEGRO_KEY_A;
+    int dir = tecla == ALLEGRO_KEY_RIGHT || tecla == ALLEGRO_KEY_D;
+    int cima = tecla == ALLEGRO_KEY_UP || tecla == ALLEGRO_KEY_W;
+    int baixo = tecla == ALLEGRO_KEY_DOWN || tecla == ALLEGRO_KEY_S;
+    int espaco = tecla == ALLEGRO_KEY_SPACE;
+    if (s->estado == ESTADO4_JOGANDO) {
+        if (espaco) interagirSala4(s, j);
+        if (tecla == ALLEGRO_KEY_I) abrirInventario4(s);
+    } else if (s->estado == ESTADO4_MENU) {
+        if (esq || cima) s->opcaoMenu = 0;
+        if (dir || baixo) s->opcaoMenu = 1;
+        if (tecla == ALLEGRO_KEY_Q) s->estado = ESTADO4_JOGANDO;
+        if (espaco) confirmarMenu4(s);
+    } else if (s->estado == ESTADO4_LENDO) {
+        if (espaco || tecla == ALLEGRO_KEY_Q) s->estado = s->voltaInventario ? ESTADO4_INVENTARIO : ESTADO4_JOGANDO;
+    } else if (s->estado == ESTADO4_INVENTARIO) {
+        if (esq && s->cursorInv > 0) s->cursorInv--;
+        if (dir && s->cursorInv < s->qtdInv - 1) s->cursorInv++;
+        if (cima && s->cursorInv >= COLUNAS_INV4) s->cursorInv -= COLUNAS_INV4;
+        if (baixo && s->cursorInv + COLUNAS_INV4 < s->qtdInv) s->cursorInv += COLUNAS_INV4;
+        if (tecla == ALLEGRO_KEY_I || tecla == ALLEGRO_KEY_Q) s->estado = ESTADO4_JOGANDO;
+        if (espaco && s->qtdInv > 0) {
+            s->tituloAtivo = s->inventario[s->cursorInv].titulo; s->textoAtivo = s->inventario[s->cursorInv].texto;
+            s->voltaInventario = 1; s->estado = ESTADO4_LENDO;
+        }
+    } else if (s->estado == ESTADO4_LOUSA && s->espera == 0) {
+        int rest[TOTAL_OBJ4], n = montarRestantes4(s, rest);
+        if (cima && n > 0) s->cursorLousa = (s->cursorLousa + n - 1) % n;
+        if (baixo && n > 0) s->cursorLousa = (s->cursorLousa + 1) % n;
+        if (espaco) colocarEvento4(s, j);
+        if (tecla == ALLEGRO_KEY_BACKSPACE) tirarEvento4(s);
+        if (tecla == ALLEGRO_KEY_Q) s->estado = ESTADO4_JOGANDO;
+    } else if (s->estado == ESTADO4_PERGUNTAS && s->espera == 0) {
+        if (cima) s->opcaoP = (s->opcaoP + TOTAL_OPCOES4 - 1) % TOTAL_OPCOES4;
+        if (baixo) s->opcaoP = (s->opcaoP + 1) % TOTAL_OPCOES4;
+        if (espaco) confirmarPergunta4(s, j);
+        if (tecla == ALLEGRO_KEY_Q) s->estado = ESTADO4_JOGANDO;
+    } else if (s->estado == ESTADO4_CODIGO && espaco) {
+        s->dossieConcluido = 1; s->estado = ESTADO4_JOGANDO;
+        mostrarAviso4(s, "Gaveta de arquivos", "A gaveta de arquivos foi desbloqueada. Vá até o armário cinza e recolha o Cartão de Registro e Trabalho.");
+    }
+}
+
+void atualizarSala4(Sala4 *s, Jogador *j) {
+    s->tempo++;
+    if (s->espera > 0) {
+        s->espera--;
+        if (s->espera == 0 && s->reiniciar) {
+            iniciarSala4(s); j->x = 330; j->y = 600; j->direcao = 0; j->frame = 0; return;
+        }
+        if (s->espera == 0 && s->estado == ESTADO4_LOUSA) {
+            if (s->acertou) {
+                s->lousaResolvida = 1; s->estado = ESTADO4_JOGANDO;
+                mostrarAviso4(s, "Sequência correta!", "A passagem para o bloco médico foi liberada. Agora procure os 5 documentos para inspecionar e recolher.");
+            } else limparLousa4(s);
+        } else if (s->espera == 0 && s->estado == ESTADO4_PERGUNTAS && s->acertou) {
+            s->pergunta++; s->opcaoP = 0;
+            if (s->pergunta >= TOTAL_PERG4) s->estado = ESTADO4_CODIGO;
+        }
+    }
+    if (s->estado == ESTADO4_PORTA && ++s->tempoPorta >= PORTA4_DURACAO) s->estado = ESTADO4_CONCLUIDA;
+}
+
+void desenharImagem4(ALLEGRO_BITMAP *img, float cx, float cy, float escala) {
+    float w = al_get_bitmap_width(img), h = al_get_bitmap_height(img);
+    al_draw_scaled_bitmap(img, 0, 0, w, h, cx - w * escala / 2, cy - h * escala / 2, w * escala, h * escala, 0);
+}
+
+void desenharImagemCabe4(ALLEGRO_BITMAP *img, float cx, float cy, float maxL, float maxA) {
+    float w = al_get_bitmap_width(img), h = al_get_bitmap_height(img);
+    float escala = maxL / w;
+    if (maxA / h < escala) escala = maxA / h;
+    desenharImagem4(img, cx, cy, escala);
+}
+
+void desenharMarcador4(Sala4 *s, float x, float y) {
+    float raio = 6 + ((s->tempo / 15) % 2) * 2;
+    al_draw_filled_circle(x, y, raio, al_map_rgb(240, 210, 120));
+    al_draw_circle(x, y, raio + 4, al_map_rgb(240, 210, 120), 1);
+}
+
+void desenharObjetos4(Sala4 *s, Imagens4 *im) {
+    int i;
+    for (i = 0; i < TOTAL_PONTOS4; i++) {
+        Ponto4 *p = &s->pontos[i];
+        if (p->tipo == P4_OBJETO && !p->coletado) desenharImagem4(im->img[p->item.imagem], p->imgX, p->imgY, ESC4);
+    }
+    desenharImagem4(im->img[IMG_PILHA], 969, 297, ESC4);
+}
+
+void desenharMarcadores4(Sala4 *s) {
+    int i;
+    if (s->estado != ESTADO4_JOGANDO) return;
+    for (i = 0; i < TOTAL_PONTOS4; i++) {
+        Ponto4 *p = &s->pontos[i];
+        if (p->tipo == P4_DOC && s->lousaResolvida && !p->coletado) desenharMarcador4(s, p->marcaX, p->marcaY);
+        if (p->tipo == P4_GAVETA && s->dossieConcluido && !p->coletado) desenharMarcador4(s, p->marcaX, p->marcaY);
+        if (p->tipo == P4_PORTA && s->pontos[12].coletado) desenharMarcador4(s, p->marcaX, p->marcaY);
+    }
+}
+
+void desenharDicas4(Sala4 *s) {
+    if (s->estado != ESTADO4_JOGANDO || (s->tempo / 30) % 2 != 0) return;
+    if (s->colhidosObj == TOTAL_OBJ4 && !s->lousaResolvida) al_draw_rectangle(349, 170, 617, 300, al_map_rgb(240, 210, 120), 3);
+    if (s->colhidosDoc == TOTAL_DOC4 && !s->dossieConcluido) al_draw_rectangle(824, 280, 1057, 392, al_map_rgb(240, 210, 120), 3);
+}
+
+void desenharIconeSala4(Jogador *j, Sala4 *s, ALLEGRO_FONT *fonte) {
+    if (s->estado != ESTADO4_JOGANDO || pontoProximo4(j, s) == -1 || (s->tempo / 30) % 2 != 0) return;
+    float x = j->x, y = j->y - DESENHO_ALT - 40;
+    al_draw_filled_rectangle(x - 45, y, x + 45, y + 28, al_map_rgb(20, 20, 20));
+    al_draw_rectangle(x - 45, y, x + 45, y + 28, al_map_rgb(230, 230, 230), 2);
+    al_draw_text(fonte, al_map_rgb(230, 230, 230), x, y + 4, ALLEGRO_ALIGN_CENTER, "ESPAÇO");
+}
+
+void desenharAvisoBarreira4(Jogador *j, Sala4 *s, ALLEGRO_FONT *fonte) {
+    if (s->estado != ESTADO4_JOGANDO || s->lousaResolvida || j->x < BARREIRA4_X - 1) return;
+    al_draw_filled_rectangle(j->x - 230, j->y - DESENHO_ALT - 40, j->x + 230, j->y - DESENHO_ALT - 12, al_map_rgb(20, 20, 20));
+    al_draw_rectangle(j->x - 230, j->y - DESENHO_ALT - 40, j->x + 230, j->y - DESENHO_ALT - 12, al_map_rgb(200, 60, 50), 2);
+    al_draw_text(fonte, al_map_rgb(230, 230, 230), j->x, j->y - DESENHO_ALT - 36, ALLEGRO_ALIGN_CENTER, "Passagem fechada: resolva a lousa");
+}
+
+void desenharProgressoSala4(Sala4 *s, ALLEGRO_FONT *fonte) {
+    int perg = s->pergunta > TOTAL_PERG4 ? TOTAL_PERG4 : s->pergunta;
+    al_draw_filled_rounded_rectangle(520, 104, 760, 136, 8, 8, al_map_rgba(9, 12, 16, 220));
+    al_draw_rounded_rectangle(520, 104, 760, 136, 8, 8, al_map_rgba(210, 190, 150, 150), 1);
+    if (!s->lousaResolvida) al_draw_textf(fonte, al_map_rgb(238, 224, 196), 640, 112, ALLEGRO_ALIGN_CENTER, "OBJETOS %d/%d", s->colhidosObj, TOTAL_OBJ4);
+    else if (s->colhidosDoc < TOTAL_DOC4) al_draw_textf(fonte, al_map_rgb(238, 224, 196), 640, 112, ALLEGRO_ALIGN_CENTER, "DOCUMENTOS %d/%d", s->colhidosDoc, TOTAL_DOC4);
+    else if (!s->dossieConcluido) al_draw_textf(fonte, al_map_rgb(238, 224, 196), 640, 112, ALLEGRO_ALIGN_CENTER, "PERGUNTAS %d/%d", perg, TOTAL_PERG4);
+    else al_draw_text(fonte, al_map_rgb(238, 224, 196), 640, 112, ALLEGRO_ALIGN_CENTER, "PEGUE O CARTÃO");
+    al_draw_filled_rounded_rectangle(1020, 104, 1262, 136, 8, 8, al_map_rgba(9, 12, 16, 220));
+    al_draw_rounded_rectangle(1020, 104, 1262, 136, 8, 8, al_map_rgba(210, 190, 150, 150), 1);
+    al_draw_textf(fonte, al_map_rgb(238, 224, 196), 1250, 112, ALLEGRO_ALIGN_RIGHT, "[I] INVENTÁRIO %d", s->qtdInv);
+}
+
+void desenharPainelSala4(Sala4 *s, ALLEGRO_FONT *fonte) {
+    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196), dourado = al_map_rgb(210, 190, 150), cinza = al_map_rgb(150, 145, 135);
+    if (s->estado == ESTADO4_MENU) {
+        Ponto4 *p = &s->pontos[s->pontoAtivo];
+        al_draw_filled_rounded_rectangle(80, 560, 1200, 695, 12, 12, al_map_rgba(9, 12, 16, 235));
+        al_draw_rounded_rectangle(80, 560, 1200, 695, 12, 12, al_map_rgba(210, 190, 150, 170), 1);
+        al_draw_text(fonte, dourado, 105, 577, 0, p->item.titulo);
+        if (s->opcaoMenu == 0) al_draw_filled_rounded_rectangle(105, 620, 305, 660, 6, 6, al_map_rgb(70, 58, 38));
+        else al_draw_filled_rounded_rectangle(330, 620, 490, 660, 6, 6, al_map_rgb(70, 58, 38));
+        al_draw_rounded_rectangle(105, 620, 305, 660, 6, 6, dourado, 1); al_draw_rounded_rectangle(330, 620, 490, 660, 6, 6, dourado, 1);
+        al_draw_text(fonte, bege, 205, 630, ALLEGRO_ALIGN_CENTER, "INSPECIONAR"); al_draw_text(fonte, bege, 410, 630, ALLEGRO_ALIGN_CENTER, "RECOLHER");
+        al_draw_text(fonte, cinza, 1175, 668, ALLEGRO_ALIGN_RIGHT, "SETAS escolhem | [ESPAÇO] confirma | [Q] cancela");
+    } else if (s->estado == ESTADO4_LENDO) {
+        al_draw_filled_rounded_rectangle(80, 450, 1200, 695, 12, 12, al_map_rgba(9, 12, 16, 235));
+        al_draw_rounded_rectangle(80, 450, 1200, 695, 12, 12, al_map_rgba(210, 190, 150, 170), 1);
+        al_draw_text(fonte, dourado, 105, 467, 0, s->tituloAtivo);
+        al_draw_multiline_text(fonte, bege, 105, 505, 1070, 26, 0, s->textoAtivo);
+        al_draw_text(fonte, cinza, 1175, 668, ALLEGRO_ALIGN_RIGHT, "[ESPAÇO] fechar");
+    }
+}
+
+void desenharLousa4(Sala4 *s, ALLEGRO_FONT *fonte) {
+    int i, n, rest[TOTAL_OBJ4];
+    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196), dourado = al_map_rgb(210, 190, 150), cinza = al_map_rgb(150, 145, 135);
+    if (s->estado != ESTADO4_LOUSA) return;
+    n = montarRestantes4(s, rest);
+    al_draw_filled_rectangle(0, 0, 1280, 720, al_map_rgba(0, 0, 0, 200));
+    al_draw_filled_rounded_rectangle(60, 110, 1220, 695, 12, 12, al_map_rgba(9, 12, 16, 245));
+    al_draw_rounded_rectangle(60, 110, 1220, 695, 12, 12, al_map_rgba(210, 190, 150, 200), 2);
+    al_draw_text(fonte, dourado, 90, 128, 0, "LOUSA - ORGANIZE A SEQUÊNCIA");
+    al_draw_multiline_text(fonte, bege, 90, 162, 1100, 26, 0, "Organize os objetos na ordem em que aparecem no processo de chegada ao campo.");
+    for (i = 0; i < TOTAL_OBJ4; i++) {
+        float x = 87 + i * 224;
+        al_draw_filled_rounded_rectangle(x, 235, x + 210, 355, 8, 8, al_map_rgb(48, 38, 26));
+        al_draw_rounded_rectangle(x, 235, x + 210, 355, 8, 8, dourado, 1);
+        al_draw_textf(fonte, dourado, x + 12, 243, 0, "%d", i + 1);
+        if (s->lousa[i] != -1) al_draw_multiline_text(fonte, bege, x + 12, 270, 186, 24, 0, EVENTOS4[s->lousa[i]]);
+    }
+    al_draw_text(fonte, dourado, 90, 375, 0, "Objetos que faltam:");
+    for (i = 0; i < n; i++) {
+        float y = 405 + i * 42;
+        if (i == s->cursorLousa && s->espera == 0) {
+            al_draw_filled_rounded_rectangle(90, y - 6, 1190, y + 30, 6, 6, al_map_rgb(70, 58, 38));
+            al_draw_rounded_rectangle(90, y - 6, 1190, y + 30, 6, 6, dourado, 1);
+        }
+        al_draw_text(fonte, bege, 110, y + 2, 0, EVENTOS4[rest[i]]);
+    }
+    if (s->espera > 0) al_draw_text(fonte, s->acertou ? al_map_rgb(120, 170, 100) : al_map_rgb(200, 60, 50), 640, 625, ALLEGRO_ALIGN_CENTER, s->acertou ? "SEQUÊNCIA CORRETA!" : "Sequência errada. Você perdeu uma vida. Tente de novo.");
+    else al_draw_text(fonte, cinza, 640, 655, ALLEGRO_ALIGN_CENTER, "SETAS escolhem | [ESPAÇO] coloca | [BACKSPACE] tira o último | [Q] fecha");
+}
+
+void desenharInventario4(Sala4 *s, Imagens4 *im, ALLEGRO_FONT *fonte) {
+    int i;
+    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196), dourado = al_map_rgb(210, 190, 150);
+    if (s->estado != ESTADO4_INVENTARIO) return;
+    al_draw_filled_rectangle(0, 0, 1280, 720, al_map_rgba(0, 0, 0, 190));
+    al_draw_filled_rounded_rectangle(140, 130, 1140, 600, 12, 12, al_map_rgba(9, 12, 16, 245));
+    al_draw_rounded_rectangle(140, 130, 1140, 600, 12, 12, al_map_rgba(210, 190, 150, 200), 2);
+    al_draw_text(fonte, dourado, 170, 148, 0, "INVENTÁRIO");
+    for (i = 0; i < MAX_INV4; i++) {
+        float x = 215 + (i % COLUNAS_INV4) * 144, y = 195 + (i / COLUNAS_INV4) * 144;
+        al_draw_filled_rounded_rectangle(x, y, x + 130, y + 130, 8, 8, al_map_rgb(48, 38, 26));
+        al_draw_rounded_rectangle(x, y, x + 130, y + 130, 8, 8, al_map_rgba(210, 190, 150, 120), 1);
+        if (i < s->qtdInv) {
+            Item4 *it = &s->inventario[i];
+            if (it->imagem >= 0) desenharImagemCabe4(im->img[it->imagem], x + 65, y + 65, 100, 80);
+            else {
+                al_draw_filled_rounded_rectangle(x + 20, y + 35, x + 110, y + 95, 4, 4, al_map_rgb(200, 180, 140));
+                al_draw_text(fonte, al_map_rgb(60, 45, 25), x + 65, y + 55, ALLEGRO_ALIGN_CENTER, "CARTÃO");
+            }
+        }
+        if (i == s->cursorInv) al_draw_rounded_rectangle(x, y, x + 130, y + 130, 8, 8, al_map_rgb(240, 210, 120), 3);
+    }
+    if (s->qtdInv == 0) al_draw_text(fonte, bege, 640, 480, ALLEGRO_ALIGN_CENTER, "Inventário vazio.");
+    else al_draw_text(fonte, bege, 640, 490, ALLEGRO_ALIGN_CENTER, s->inventario[s->cursorInv].titulo);
+    al_draw_text(fonte, bege, 640, 555, ALLEGRO_ALIGN_CENTER, "SETAS escolhem | [ESPAÇO] inspecionar | [I] fecha");
+}
+
+void desenharPerguntas4(Sala4 *s, ALLEGRO_FONT *fonte) {
+    int i;
+    const Pergunta4 *q;
+    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196), dourado = al_map_rgb(210, 190, 150);
+    if (s->estado != ESTADO4_PERGUNTAS || s->pergunta >= TOTAL_PERG4) return;
+    q = &PERGUNTAS4[s->pergunta];
+    al_draw_filled_rectangle(0, 0, 1280, 720, al_map_rgba(0, 0, 0, 200));
+    al_draw_filled_rounded_rectangle(70, 110, 1210, 700, 12, 12, al_map_rgba(9, 12, 16, 245));
+    al_draw_rounded_rectangle(70, 110, 1210, 700, 12, 12, al_map_rgba(210, 190, 150, 200), 2);
+    al_draw_textf(fonte, dourado, 100, 128, 0, "DOSSIÊ - PERGUNTA %d DE %d (%s)", s->pergunta + 1, TOTAL_PERG4, q->titulo);
+    al_draw_multiline_text(fonte, bege, 100, 168, 1060, 26, 0, q->texto);
+    for (i = 0; i < TOTAL_OPCOES4; i++) {
+        float y = 270 + i * 72;
+        if (i == s->opcaoP) {
+            al_draw_filled_rounded_rectangle(100, y, 1180, y + 62, 6, 6, al_map_rgb(70, 58, 38));
+            al_draw_rounded_rectangle(100, y, 1180, y + 62, 6, 6, dourado, 1);
+        }
+        al_draw_textf(fonte, bege, 120, y + 8, 0, "%c)", 'A' + i);
+        al_draw_multiline_text(fonte, bege, 160, y + 8, 990, 24, 0, q->opcoes[i]);
+    }
+    if (s->espera > 0) al_draw_text(fonte, s->acertou ? al_map_rgb(120, 170, 100) : al_map_rgb(200, 60, 50), 640, 560, ALLEGRO_ALIGN_CENTER, s->acertou ? "CORRETO!" : "Resposta incorreta. Você perdeu uma vida. Tente novamente.");
+    else al_draw_text(fonte, bege, 640, 655, ALLEGRO_ALIGN_CENTER, "SETAS cima/baixo escolhem | [ESPAÇO] confirma | [Q] fecha");
+}
+
+void desenharCodigo4(Sala4 *s, ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo) {
+    if (s->estado != ESTADO4_CODIGO) return;
+    al_draw_filled_rectangle(0, 0, 1280, 720, al_map_rgba(0, 0, 0, 190));
+    al_draw_filled_rounded_rectangle(200, 120, 1080, 600, 14, 14, al_map_rgba(9, 12, 16, 245));
+    al_draw_rounded_rectangle(200, 120, 1080, 600, 14, 14, al_map_rgba(210, 190, 150, 200), 2);
+    al_draw_text(fonteTitulo, al_map_rgb(190, 45, 37), 640, 140, ALLEGRO_ALIGN_CENTER, "CÓDIGO DE NUREMBERG");
+    al_draw_text(fonte, al_map_rgb(210, 190, 150), 640, 200, ALLEGRO_ALIGN_CENTER, "O médico prisioneiro explica:");
+    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196), 240, 245, 800, 28, 0, CODIGO_TEXTO1_4);
+    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196), 240, 385, 800, 28, 0, CODIGO_TEXTO2_4);
+    al_draw_text(fonte, al_map_rgb(150, 145, 135), 640, 550, ALLEGRO_ALIGN_CENTER, "[ESPAÇO] continuar");
+}
+
+void desenharTransicaoSala4(Sala4 *s, ALLEGRO_FONT *fonte) {
+    if (s->estado == ESTADO4_JOGANDO && s->tempo < FADE4_ENTRADA) {
+        int alfa = 255 - s->tempo * 255 / FADE4_ENTRADA;
+        al_draw_filled_rectangle(0, 0, 1280, 720, al_map_rgba(0, 0, 0, alfa));
+    } else if (s->estado == ESTADO4_PORTA) {
+        int alfa = s->tempoPorta * 255 / PORTA4_DURACAO;
+        if (alfa > 255) alfa = 255;
+        al_draw_filled_rectangle(0, 0, 1280, 720, al_map_rgba(0, 0, 0, alfa));
+    } else if (s->estado == ESTADO4_CONCLUIDA) {
+        al_draw_filled_rectangle(0, 0, 1280, 720, al_map_rgb(0, 0, 0));
+        al_draw_text(fonte, al_map_rgb(238, 224, 196), 640, 360, ALLEGRO_ALIGN_CENTER, "SALA 5 - em construção");
+    }
+}
+
+void desenharSala4(Sala4 *s, Jogador *j, Imagens4 *im, ALLEGRO_BITMAP *spritesheet,
+                   ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo, ALLEGRO_FONT *fonteDescricao) {
+    desenharCenario(im->fundo); desenharDicas4(s); desenharObjetos4(s, im); desenharMarcadores4(s);
+    desenharJogador(j, spritesheet); desenharIconeSala4(j, s, fonte); desenharAvisoBarreira4(j, s, fonte);
+    desenharHUD(j, fonte); desenharProgressoSala4(s, fonte); desenharPainelSala4(s, fonte);
+    desenharIdentidade(fonteTitulo, fonteDescricao); desenharLousa4(s, fonte);
+    desenharInventario4(s, im, fonte); desenharPerguntas4(s, fonte); desenharCodigo4(s, fonte, fonteTitulo);
+    desenharFlash(j); desenharTransicaoSala4(s, fonte);
+}
+
+// fim da sala 4: o jogador precisa coletar os 5 documentos, resolver a lousa, responder as perguntas e pegar o cartão de registro e trabalho
+
 int main(void)
 {
     ALLEGRO_DISPLAY *tela = NULL;
@@ -1956,6 +2605,11 @@ int main(void)
     ALLEGRO_BITMAP *papeis = NULL;
     Sala2 sala2;
     int sala2Iniciada = 0;
+
+    Imagens4 imagens4 = {0};
+    Sala4 sala4;
+    int sala4Iniciada = 0;
+    int sala4ImagensCarregadas = 0;
 
     ALLEGRO_BITMAP *fundoGalpao = NULL;
 
@@ -2130,6 +2784,7 @@ int main(void)
     iniciarJogador(&jogador);
     iniciarSala1(&sala);
     iniciarSala2(&sala2);
+    iniciarSala4(&sala4);
     al_start_timer(timer);
 
     while (rodando)
@@ -2182,6 +2837,10 @@ int main(void)
                 else if (jogador.sala == 3)
                 {
                     teclasSala3(documentosSala3, &muralSala3, &jogador, tecla);
+                }
+                else if (jogador.sala == 4)
+                {
+                    teclasSala4(&sala4, &jogador, tecla);
                 }
             }
         }
@@ -2265,7 +2924,37 @@ int main(void)
             }
             else if (jogador.sala == 4)
             {
-                jogador.frame = 0;
+                if (!sala4Iniciada)
+                {
+                    sala4Iniciada = 1;
+                    if (!carregarImagens4(&imagens4))
+                    {
+                        liberarImagens4(&imagens4);
+                        rodando = 0;
+                    }
+                    else
+                    {
+                        sala4ImagensCarregadas = 1;
+                        iniciarSala4(&sala4);
+                        jogador.x = 330;
+                        jogador.y = 600;
+                        jogador.direcao = 0;
+                        jogador.frame = 0;
+                    }
+                }
+                if (rodando)
+                {
+                    if (sala4.estado == ESTADO4_JOGANDO)
+                    {
+                        al_get_keyboard_state(&teclado);
+                        moverJogadorSala4(&jogador, sala4.lousaResolvida, &teclado);
+                    }
+                    else
+                    {
+                        jogador.frame = 0;
+                    }
+                    atualizarSala4(&sala4, &jogador);
+                }
             }
             else
             {
@@ -2307,7 +2996,7 @@ int main(void)
             redesenhar = 1;
         }
 
-        if (redesenhar && al_is_event_queue_empty(fila))
+        if (rodando && redesenhar && al_is_event_queue_empty(fila))
         {
             redesenhar = 0;
             if (quadroAbertura < ABERTURA_TITULO + ABERTURA_FADE)
@@ -2348,11 +3037,11 @@ int main(void)
 
             else if (jogador.sala == 4)
             {
-                al_clear_to_color(al_map_rgb(23, 18, 14));
-                desenharHUD(&jogador, fonte);
-                al_draw_text(fonte, al_map_rgb(235, 209, 153),
-                             LARGURA_TELA / 2, ALTURA_TELA / 2,
-                             ALLEGRO_ALIGN_CENTER, "Sala 4");
+                if (sala4ImagensCarregadas)
+                {
+                    desenharSala4(&sala4, &jogador, &imagens4, spritesheet,
+                                  fonte, fonte_titulo, fonte_descricao);
+                }
             }
 
             else
@@ -2384,6 +3073,7 @@ int main(void)
     al_destroy_bitmap(pinos);
     al_destroy_bitmap(mapaSala2);
     al_destroy_bitmap(fundoSala2);
+    liberarImagens4(&imagens4);
     if (fundoGalpao != NULL)
     {
         al_destroy_bitmap(fundoGalpao);
