@@ -2619,6 +2619,71 @@ void desenharSala4(Sala4 *s, Jogador *j, Imagens4 *im, ALLEGRO_BITMAP *spriteshe
 
 // fim da sala 4: o jogador precisa coletar os 5 documentos, resolver a lousa, responder as perguntas e pegar o cartão de registro e trabalho
 
+// SALA 5
+typedef struct
+{
+    ALLEGRO_BITMAP *fabrica;
+    ALLEGRO_BITMAP *subsolo;
+    ALLEGRO_BITMAP *capataz;
+} Imagens5;
+
+typedef struct { float x, y; int ligada; } Estacao5;     // estacao da linha de producao
+typedef struct { float x, y; int coletado; } Fragmento5; // pedaco da chave da cifra
+typedef struct { float alvoX, alvoY, y; } Escombro5;     // alvo no chao + altura da queda
+
+typedef struct
+{
+    int estado;
+    int checkpoint;     // fase onde o jogador volta se zerar as vidas
+    int subsolo;        // 0 = fabrica, 1 = subsolo (qual fundo desenhar)
+    int tempo, tempoPorta, semProgresso, vidasPerdidas;
+    const char *aviso;  // mensagem curta na tela
+    int erroTempo;      // frames restantes da mensagem
+
+    Estacao5 estacoes[TOTAL_ESTACOES5];
+    int proxima;        // proxima estacao certa (0, 1 ou 2)
+    int estacaoAtiva;   // estacao aberta no painel
+    int cicloCapataz, punido;
+
+    Escombro5 escombros[TOTAL_ESCOMBROS5];
+    int protecao, padrao;
+
+    Fragmento5 fragmentos[TOTAL_FRAGMENTOS5];
+    int coletados;
+    int pos, letra;     // decifracao: posicao na mensagem e letra escolhida (0 = A)
+} Sala5;
+
+static const char *TITULO_EST5[TOTAL_ESTACOES5] = {
+    "Estação 1 - Matéria-prima", "Estação 2 - Montagem", "Estação 3 - Expedição"};
+static const char *TXT_EST5[TOTAL_ESTACOES5] = {
+    "Aqui chegam carvão, metal e outros materiais da produção de guerra. Prisioneiros dos campos e outros grupos submetidos à coerção eram usados em fábricas, minas e obras.",
+    "Na montagem, os trabalhadores forçados eram vigiados o tempo todo e submetidos a jornadas exaustivas. O trabalho deles alimentava a produção de guerra.",
+    "Da expedição, a produção seguia para a indústria e o exército alemães. O trabalho forçado fazia parte da engrenagem da economia de guerra nazista, não era um efeito colateral."};
+
+static const char *TXT_BOMBA5 =
+    "Em 1944, bombardeios aliados atingiram a região industrial perto de Auschwitz. O caos abriu uma brecha para a resistência.";
+
+// cifra de substituicao: letra da cifra -> letra verdadeira (10 pares)
+static const char CIFRA5[] = "XKBFSVEIGD";
+static const char CLARA5[] = "AMNHECROPT";
+static const int INI_FRAG5[TOTAL_FRAGMENTOS5] = {0, 3, 6};   // cada fragmento revela alguns pares
+static const int FIM_FRAG5[TOTAL_FRAGMENTOS5] = {3, 6, 10};
+static const char *MENSAGEM5 = "AMANHECER NO PORTAO";
+static const char *MENSAGEM_CIFRADA5 = "XKXBFSVSE BI GIEDXI";
+
+static const char *CARD_TEXTO5 =
+    "Em abril de 1943, prisioneiros do Gueto de Varsóvia organizaram uma revolta armada contra as forças nazistas, "
+    "um dos maiores atos de resistência judaica do Holocausto. Muitos não judeus, os \"Justos entre as Nações\", "
+    "também arriscaram a vida para esconder perseguidos.";
+
+// posicoes dos pedacos de escombro (tabela fixa, sem aleatorio)
+static const int TAB5_X[8] = {200, 480, 760, 1000, 340, 620, 900, 1140};
+static const int TAB5_Y[8] = {520, 600, 480, 650, 640, 520, 580, 500};
+
+
+
+
+
 int main(void)
 {
     ALLEGRO_DISPLAY *tela = NULL;
