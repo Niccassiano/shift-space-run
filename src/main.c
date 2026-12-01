@@ -2680,7 +2680,107 @@ static const char *CARD_TEXTO5 =
 static const int TAB5_X[8] = {200, 480, 760, 1000, 340, 620, 900, 1140};
 static const int TAB5_Y[8] = {520, 600, 480, 650, 640, 520, 580, 500};
 
+// carrega imagens da sala 5 (fabrica, subsolo e capataz)
+int carregarImagens5(Imagens5 *im)
+{
+    im->fabrica = al_load_bitmap(ARQ_FUNDO_SALA5_FABRICA);
+    im->subsolo = al_load_bitmap(ARQ_FUNDO_SALA5_SUBSOLO);
+    im->capataz = al_load_bitmap(ARQ_CAPATAZ5);
+    if (im->fabrica == NULL || im->subsolo == NULL || im->capataz == NULL)
+    {
+        fprintf(stderr, "Erro ao carregar as imagens da Sala 5\n");
+        return 0;
+    }
+    return 1;
+}
 
+void liberarImagens5(Imagens5 *im)
+{
+    if (im->fabrica != NULL) al_destroy_bitmap(im->fabrica);
+    if (im->subsolo != NULL) al_destroy_bitmap(im->subsolo);
+    if (im->capataz != NULL) al_destroy_bitmap(im->capataz);
+    im->fabrica = NULL;
+    im->subsolo = NULL;
+    im->capataz = NULL;
+}
+
+// 1 se o jogador esta a menos de "raio" pixels do ponto (x, y)
+int perto5(Jogador *j, float x, float y, float raio)
+{
+    float dx = j->x - x;
+    float dy = j->y - y;
+    return dx * dx + dy * dy <= raio * raio;
+}
+
+
+
+// prepara uma fase. Tambem e o CHECKPOINT: restaura a fase dentro da mesma sala
+void iniciarFase5(Sala5 *s, Jogador *j, int fase)
+{
+    int i;
+    s->estado = fase;
+    s->checkpoint = fase;
+    s->subsolo = (fase == ESTADO5_SUBSOLO);
+    s->semProgresso = 0;
+    s->erroTempo = 0;
+    s->aviso = "";
+
+    if (fase == ESTADO5_FABRICA)
+    {
+        for (i = 0; i < TOTAL_ESTACOES5; i++) s->estacoes[i].ligada = 0;
+        s->proxima = 0;
+        s->estacaoAtiva = -1;
+        s->cicloCapataz = 0;   
+        s->punido = 0;         
+        j->x = 150; j->y = 620;
+    }
+    
+    
+
+    j->direcao = 0; j->frame = 0; j->contador = 0;
+}
+
+void iniciarSala5(Sala5 *s, Jogador *j)
+{
+    memset(s, 0, sizeof(*s));
+    s->estacoes[0].x = 220; s->estacoes[0].y = 500;
+    s->estacoes[1].x = 600; s->estacoes[1].y = 500;
+    s->estacoes[2].x = 930; s->estacoes[2].y = 500;
+    
+    j->vidas = 3;   // cada sala comeca com 3 vidas
+    iniciarFase5(s, j, ESTADO5_FABRICA);
+}
+
+// moverJogadorSala5: limita o jogador a nao sair da tela e a nao atravessar o teto do subsolo
+void moverJogadorSala5(Jogador *j, ALLEGRO_KEYBOARD_STATE *teclado)
+{
+    moverJogador(j, teclado);
+    if (j->y < LIMITE5_CIMA) j->y = LIMITE5_CIMA;
+}
+
+void atualizarSala5(Sala5 *s, Jogador *j)
+{
+    s->tempo++;
+    if (s->erroTempo > 0) s->erroTempo--;
+    //
+}
+
+void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spritesheet,
+                   ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo, ALLEGRO_FONT *fonteDescricao)
+{
+    if (s->subsolo) desenharCenario(im->subsolo);
+    else desenharCenario(im->fabrica);
+
+  
+    desenharJogador(j, spritesheet);
+    
+    desenharHUD(j, fonte);
+    
+    desenharIdentidade(fonteTitulo, fonteDescricao);
+    
+    desenharFlash(j);               // flash vermelho ao perder vida
+    
+}
 
 
 
