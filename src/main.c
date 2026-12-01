@@ -1122,7 +1122,7 @@ void moverPino(Sala2 *s, ALLEGRO_KEYBOARD_STATE *teclado)
 }
 
 // ESPACO dentro do mapa: gruda o pino (1, 2 ou 3) no lugar onde ele esta
-void colocarPino(Sala2 *s)
+void colocarPino(Sala2 *s, Jogador *j)
 {
     int i;
     if (s->estado != ESTADO2_MAPA || s->espera > 0)
@@ -1160,7 +1160,23 @@ void colocarPino(Sala2 *s)
                 s->acertou = 0;
             }
         }
+
         s->espera = ESPERA_PINOS; // mostra o resultado por um tempo
+
+        if (!s->acertou)
+        {
+            int salaReiniciada = perderVida(j);
+
+            if (salaReiniciada)
+            {
+                iniciarSala2(s);
+                j->x = 640;
+                j->y = 690;
+                j->direcao = 0;
+                j->frame = 0;
+                s->estado = ESTADO2_JOGANDO;
+            }
+        }
     }
 }
 
@@ -1183,7 +1199,7 @@ void teclasSala2(Sala2 *s, Jogador *j, int tecla)
     {
         if (s->estado == ESTADO2_MAPA)
         {
-            colocarPino(s);
+            colocarPino(s, j);
         }
         else
         {
@@ -1490,7 +1506,7 @@ void desenharSala2(Sala2 *s, Jogador *j,
     desenharHUD(j, fonte);
     desenharProgressoSala2(s, fonte);
     desenharPainelSala2(s, fonte);
-          desenharIdentidade(fonte_titulo, fonte_descricao);
+    desenharIdentidade(fonte_titulo, fonte_descricao);
     desenharFlash(j);
     desenharMapa(s, mapa, pinos, fonte);
     desenharCardSala2(s, fonte, fonte_titulo);
