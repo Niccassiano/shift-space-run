@@ -118,6 +118,9 @@
 #define ESTADO2_PORTA 4     // tela escurecendo
 #define ESTADO2_CONCLUIDA 5 // fim da sala 2
 
+// define SALA 3
+#define TOTAL_DOCUMENTOS_SALA3 6
+
 // cria uma variavel global para a pergunta final e as opcoes de resposta, para que o jogador possa interagir com o pulpito e responder a pergunta final
 static const char *PERGUNTA_FINAL =
     "Em 1935, as Leis de Nuremberg foram anunciadas. O que elas fizeram?";
@@ -1487,7 +1490,7 @@ void desenharSala2(Sala2 *s, Jogador *j,
     desenharHUD(j, fonte);
     desenharProgressoSala2(s, fonte);
     desenharPainelSala2(s, fonte);
-    desenharIdentidade(fonte_titulo, fonte_descricao);
+          desenharIdentidade(fonte_titulo, fonte_descricao);
     desenharFlash(j);
     desenharMapa(s, mapa, pinos, fonte);
     desenharCardSala2(s, fonte, fonte_titulo);
@@ -1496,10 +1499,7 @@ void desenharSala2(Sala2 *s, Jogador *j,
 
 // fim da sala 2: o jogador ja leu os 3 relatorios, colocou os pinos no mapa e abriu a porta
 
-// Documentos para coleta
-
-#define TOTAL_DOCUMENTOS_SALA3 6
-
+// SALA 3
 typedef struct
 {
     float x;
@@ -1580,12 +1580,12 @@ int coletarDocumentoSala3(DocumentoSala3 documentos[], const Jogador *jogador)
     return -1;
 }
 
-// Define a ordem correta dos documentos no mural e verifica se o jogador acertou
+// define a ordem correta dos documentos no mural e verifica se o jogador acertou
 
 void teclasSala3(DocumentoSala3 documentos[], MuralSala3 *mural,
                  Jogador *jogador, int tecla)
 {
-    // Números dos arquivos, na ordem esperada no mural.
+    // numeros dos arquivos, na ordem esperada no mural.
     const int ordemCorreta[TOTAL_DOCUMENTOS_SALA3] = {1, 2, 3, 4, 5, 6};
 
     if (mural->cardAberto)
@@ -1723,7 +1723,7 @@ void teclasSala3(DocumentoSala3 documentos[], MuralSala3 *mural,
     {
         if (mural->ordem[i] != ordemCorreta[i])
         {
-            perderVida(jogador);
+            int salaReiniciada = perderVida(jogador);
 
             for (int j = 0; j < TOTAL_DOCUMENTOS_SALA3; j++)
             {
@@ -1731,7 +1731,23 @@ void teclasSala3(DocumentoSala3 documentos[], MuralSala3 *mural,
             }
 
             mural->preenchidos = 0;
+            mural->selecionado = 0;
+            mural->molduraSelecionada = 0;
             mural->erro = 1;
+
+            if (salaReiniciada)
+            {
+                // zerou as vidas: restaura o desafio da Sala 3 inteira
+                for (int j = 0; j < TOTAL_DOCUMENTOS_SALA3; j++)
+                {
+                    documentos[j].coletado = 0;
+                }
+
+                mural->aberto = 0;
+                mural->cardAberto = 0;
+                mural->leitura = -1;
+                mural->erro = 0;
+            }
             return;
         }
     }
@@ -1849,7 +1865,7 @@ void desenharMuralSala3(const MuralSala3 *mural, ALLEGRO_FONT *fonte)
     }
 }
 
-// Desenha a sala 3 com o jogador, o fundo e o HUD
+// desenha a sala 3 com o jogador, o fundo e o HUD
 
 void desenharSala3(Jogador *jogador, ALLEGRO_BITMAP *fundoGalpao,
                    ALLEGRO_BITMAP *spritesheet, ALLEGRO_FONT *fonte,
@@ -1894,7 +1910,9 @@ void desenharSala3(Jogador *jogador, ALLEGRO_BITMAP *fundoGalpao,
     }
 }
 
-int main(int argc, char *argv[])
+// fim da sala 3: o jogador leu todos os documentos, colocou eles na ordem correta e abriu a porta
+
+int main(void)
 {
     ALLEGRO_DISPLAY *tela = NULL;
     ALLEGRO_EVENT_QUEUE *fila = NULL;
@@ -2309,6 +2327,7 @@ int main(int argc, char *argv[])
                 {
                     desenharCardSala3(fonte, fonte_titulo);
                 }
+                desenharFlash(&jogador);
             }
 
             else if (jogador.sala == 4)
