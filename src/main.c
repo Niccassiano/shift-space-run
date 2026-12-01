@@ -174,6 +174,48 @@
 #define P4_GAVETA 4
 #define P4_PORTA  5
 
+
+// define SALA 5
+#define ARQ_FUNDO_SALA5_FABRICA "assets/sala05_fabrica.png"
+#define ARQ_FUNDO_SALA5_SUBSOLO "assets/sala05_subsolo.png"
+#define ARQ_CAPATAZ5            "sprites/sala05/capataz.png"
+
+#define TOTAL_ESTACOES5   3
+#define TOTAL_FRAGMENTOS5 3
+#define TOTAL_ESCOMBROS5  4
+#define LIMITE5_CIMA      440   // chao da sala 5 comeca aqui
+#define RAIO5             70    // distancia para interagir
+
+#define CAP5_X     1100         // onde o capataz fica
+#define CAP5_Y     520
+#define CAP5_CICLO 300          // ciclo do capataz = 5 s
+#define CAP5_AVISO 180          // a partir daqui aparece o aviso
+#define CAP5_OLHAR 240          // a partir daqui ele esta olhando
+
+#define ESC5_VEL      7         // velocidade da queda (pixels por frame)
+#define ESC5_RAIO     40        // raio do impacto
+#define ESC5_PROTECAO 60        // frames sem levar dano depois de ser atingido
+#define ALCAPAO5_X 1180
+#define ALCAPAO5_Y 650
+#define TAD5_X     1030         // Tadeusz
+#define TAD5_Y     520
+
+#define MSG5_TEMPO     150      // tempo de uma mensagem na tela
+#define DICA5          5400     // 90 s sem progresso: aparece a dica
+#define FADE5_ENTRADA  45
+#define PORTA5_DURACAO 180
+
+#define ESTADO5_FABRICA    0
+#define ESTADO5_LENDO      1
+#define ESTADO5_BOMBARDEIO 2
+#define ESTADO5_SUBSOLO    3
+#define ESTADO5_CIFRA      4
+#define ESTADO5_CARD       5
+#define ESTADO5_PORTA      6
+#define ESTADO5_CONCLUIDA  7
+
+
+
 // cria uma variavel global para a pergunta final e as opcoes de resposta, para que o jogador possa interagir com o pulpito e responder a pergunta final
 static const char *PERGUNTA_FINAL =
     "Em 1935, as Leis de Nuremberg foram anunciadas. O que elas fizeram?";
