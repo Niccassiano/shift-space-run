@@ -2818,6 +2818,11 @@ int main(void)
     int sala4Iniciada = 0;
     int sala4ImagensCarregadas = 0;
 
+    Imagens5 imagens5 = {0};
+    Sala5 sala5;
+    int sala5Iniciada = 0;
+    int sala5ImagensCarregadas = 0;
+
     ALLEGRO_BITMAP *fundoGalpao = NULL;
 
     DocumentoSala3 documentosSala3[TOTAL_DOCUMENTOS_SALA3] = {
@@ -3161,6 +3166,38 @@ int main(void)
                         jogador.frame = 0;
                     }
                     atualizarSala4(&sala4, &jogador);
+                    if (sala4.estado == ESTADO4_CONCLUIDA) jogador.sala = 5;
+                }
+            }
+            else if (jogador.sala == 5)
+            {
+                if (!sala5Iniciada)
+                {
+                    sala5Iniciada = 1;
+                    if (!carregarImagens5(&imagens5))
+                    {
+                        liberarImagens5(&imagens5);
+                        rodando = 0;
+                    }
+                    else
+                    {
+                        sala5ImagensCarregadas = 1;
+                        iniciarSala5(&sala5, &jogador);
+                    }
+                }
+                if (rodando)
+                {
+                    if (sala5.estado == ESTADO5_FABRICA || sala5.estado == ESTADO5_BOMBARDEIO ||
+                        sala5.estado == ESTADO5_SUBSOLO)
+                    {
+                        al_get_keyboard_state(&teclado);
+                        moverJogadorSala5(&jogador, &teclado);
+                    }
+                    else
+                    {
+                        jogador.frame = 0;
+                    }
+                    atualizarSala5(&sala5, &jogador);
                 }
             }
             else
@@ -3250,6 +3287,14 @@ int main(void)
                                   fonte, fonte_titulo, fonte_descricao);
                 }
             }
+            else if (jogador.sala == 5)
+            {
+                if (sala5ImagensCarregadas)
+                {
+                    desenharSala5(&sala5, &jogador, &imagens5, spritesheet,
+                                  fonte, fonte_titulo, fonte_descricao);
+                }
+            }
 
             else
             {
@@ -3281,6 +3326,7 @@ int main(void)
     al_destroy_bitmap(mapaSala2);
     al_destroy_bitmap(fundoSala2);
     liberarImagens4(&imagens4);
+    liberarImagens5(&imagens5);
     if (fundoGalpao != NULL)
     {
         al_destroy_bitmap(fundoGalpao);
