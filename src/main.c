@@ -2754,6 +2754,16 @@ void iniciarFase5(Sala5 *s, Jogador *j, int fase)
         }
         j->x = 100; j->y = 600;
     }
+    else if (fase == ESTADO5_SUBSOLO)
+    {
+        for (i = 0; i < TOTAL_FRAGMENTOS5; i++) s->fragmentos[i].coletado = 0;
+        s->coletados = 0;
+        s->pos = 0;
+        s->letra = 0;
+        j->x = 150; j->y = 620;
+        s->aviso = TXT_BOMBA5;
+        s->erroTempo = MSG5_TEMPO * 2;
+    }
 
     j->direcao = 0; j->frame = 0; j->contador = 0;
 }
@@ -2764,6 +2774,9 @@ void iniciarSala5(Sala5 *s, Jogador *j)
     s->estacoes[0].x = 220; s->estacoes[0].y = 500;
     s->estacoes[1].x = 600; s->estacoes[1].y = 500;
     s->estacoes[2].x = 930; s->estacoes[2].y = 500;
+    s->fragmentos[0].x = 250; s->fragmentos[0].y = 600;
+    s->fragmentos[1].x = 560; s->fragmentos[1].y = 500;
+    s->fragmentos[2].x = 880; s->fragmentos[2].y = 640;
     
     j->vidas = 3;   // cada sala comeca com 3 vidas
     iniciarFase5(s, j, ESTADO5_FABRICA);
@@ -2824,6 +2837,7 @@ void atualizarSala5(Sala5 *s, Jogador *j)
             }
         }
     }
+    else if (s->estado == ESTADO5_SUBSOLO) s->semProgresso++;
 }
 
 void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte);
@@ -2867,6 +2881,13 @@ int pertoDeAlgo5(Jogador *j, Sala5 *s)
 {
     if (s->estado == ESTADO5_FABRICA && estacaoPerto5(j, s) != -1) return 1;
     if (s->estado == ESTADO5_BOMBARDEIO && perto5(j, ALCAPAO5_X, ALCAPAO5_Y, RAIO5 + 20)) return 1;
+    if (s->estado == ESTADO5_SUBSOLO)
+    {
+        int i;
+        for (i = 0; i < TOTAL_FRAGMENTOS5; i++)
+            if (!s->fragmentos[i].coletado && perto5(j, s->fragmentos[i].x, s->fragmentos[i].y, RAIO5)) return 1;
+        if (perto5(j, TAD5_X, TAD5_Y, RAIO5 + 30)) return 1;
+    }
     return 0;
 }
 
@@ -2903,6 +2924,32 @@ void interagirSala5(Sala5 *s, Jogador *j)
     {
         if (perto5(j, ALCAPAO5_X, ALCAPAO5_Y, RAIO5 + 20))
             iniciarFase5(s, j, ESTADO5_SUBSOLO);   // [C6]
+    }
+    else if (s->estado == ESTADO5_SUBSOLO)
+    {
+        for (i = 0; i < TOTAL_FRAGMENTOS5; i++)
+        {
+            Fragmento5 *f = &s->fragmentos[i];
+            if (!f->coletado && perto5(j, f->x, f->y, RAIO5))
+            {
+                f->coletado = 1;
+                s->coletados++;
+                s->semProgresso = 0;
+                return;
+            }
+        }
+        if (perto5(j, TAD5_X, TAD5_Y, RAIO5 + 30))
+        {
+            if (s->coletados < TOTAL_FRAGMENTOS5)
+            {
+                s->aviso = "Tadeusz: ainda falta parte da chave. Procure pela sala.";
+                s->erroTempo = MSG5_TEMPO;
+            }
+            else
+            {
+                s->estado = ESTADO5_CIFRA;   // [C7]
+            }
+        }
     }
 }
 
@@ -2941,6 +2988,15 @@ void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte)
     {
         desenharMarcador5(s, ALCAPAO5_X, ALCAPAO5_Y - 20, dourado);
         al_draw_text(fonte, bege, ALCAPAO5_X, ALCAPAO5_Y - 60, ALLEGRO_ALIGN_CENTER, "ALÇAPÃO");
+    }
+    if (s->estado == ESTADO5_SUBSOLO)
+    {
+        for (i = 0; i < TOTAL_FRAGMENTOS5; i++)
+            if (!s->fragmentos[i].coletado)
+                desenharMarcador5(s, s->fragmentos[i].x, s->fragmentos[i].y - 20,
+                                  (dica && i == 0) ? dourado : bege);
+        desenharMarcador5(s, TAD5_X, TAD5_Y - DESENHO_ALT - 20,
+                          (s->coletados == TOTAL_FRAGMENTOS5) ? dourado : bege);
     }
 }
 
