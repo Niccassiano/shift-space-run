@@ -2634,25 +2634,36 @@ typedef struct
     ALLEGRO_BITMAP *capataz;
 } Imagens5;
 
-typedef struct { float x, y; int ligada; } Estacao5;     // estacao da linha de producao
+typedef struct { float x, y; int lida; } Estacao5;       // estacao da linha (lida = ficha ja lida)
 typedef struct { float x, y; int coletado; } Fragmento5; // pedaco da chave da cifra
 typedef struct { float alvoX, alvoY, y; } Escombro5;     // alvo no chao + altura da queda
+typedef struct { float x, y; int tempo; } Poeira5;       // poeira do impacto
 
 typedef struct
 {
     int estado;
-    int checkpoint;     // fase onde o jogador volta se zerar as vidas
+    int checkpoint;     // fase atual: onde o jogador volta se zerar as vidas
     int subsolo;        // 0 = fabrica, 1 = subsolo (qual fundo desenhar)
     int tempo, tempoPorta, semProgresso, vidasPerdidas;
     const char *aviso;  // mensagem curta na tela
     int erroTempo;      // frames restantes da mensagem
 
+    // painel de leitura (introducao, fichas, fragmentos)
+    const char *tituloAtivo;
+    const char *textoAtivo;
+    int depois;         // estado para onde volta ao fechar o painel
+    int iniciarAoFechar;// -1 = nenhum, senao inicia essa fase ao fechar
+    int reiniciou;      // 1 = mostra "suas vidas acabaram"
+    char buffer[300];
+    char pares[24];
+
     Estacao5 estacoes[TOTAL_ESTACOES5];
-    int proxima;        // proxima estacao certa (0, 1 ou 2)
-    int estacaoAtiva;   // estacao aberta no painel
+    int lidas, avisoPainel, linhaLigada;
+    int ordemPainel[TOTAL_ESTACOES5], qtdPainel, cursorPainel;
     int cicloCapataz, punido;
 
     Escombro5 escombros[TOTAL_ESCOMBROS5];
+    Poeira5 poeiras[TOTAL_ESCOMBROS5];
     int protecao, padrao;
 
     Fragmento5 fragmentos[TOTAL_FRAGMENTOS5];
@@ -2660,15 +2671,39 @@ typedef struct
     int pos, letra;     // decifracao: posicao na mensagem e letra escolhida (0 = A)
 } Sala5;
 
+static const char *NOME_EST5[TOTAL_ESTACOES5] = {
+    "Recebimento de material", "Montagem", "Expedição"};
 static const char *TITULO_EST5[TOTAL_ESTACOES5] = {
-    "Estação 1 - Matéria-prima", "Estação 2 - Montagem", "Estação 3 - Expedição"};
+    "Ficha: Recebimento de material", "Ficha: Montagem", "Ficha: Expedição"};
 static const char *TXT_EST5[TOTAL_ESTACOES5] = {
-    "Aqui chegam carvão, metal e outros materiais da produção de guerra. Prisioneiros dos campos e outros grupos submetidos à coerção eram usados em fábricas, minas e obras.",
-    "Na montagem, os trabalhadores forçados eram vigiados o tempo todo e submetidos a jornadas exaustivas. O trabalho deles alimentava a produção de guerra.",
-    "Da expedição, a produção seguia para a indústria e o exército alemães. O trabalho forçado fazia parte da engrenagem da economia de guerra nazista, não era um efeito colateral."};
+    "Vagões descarregam carvão, minério e metal. Aqui o material chega bruto, ainda sem forma. Nada pode ser montado ou enviado antes de ser recebido. Prisioneiros e outros grupos submetidos à coerção eram usados em fábricas, minas e obras.",
+    "O material bruto vira peças e equipamentos para a guerra. Só funciona depois que o material chegou, e o que sai daqui ainda precisa ser embalado e enviado. Os trabalhadores forçados eram vigiados o tempo todo e submetidos a jornadas exaustivas.",
+    "O produto pronto é embalado e despachado para a indústria e o exército alemães. É a última etapa: só envia o que já foi montado."};
 
-static const char *TXT_BOMBA5 =
-    "Em 1944, bombardeios aliados atingiram a região industrial perto de Auschwitz. O caos abriu uma brecha para a resistência.";
+// ordem em que as estacoes aparecem na lista do painel (embaralhada de proposito)
+static const int ORDEM_LISTA5[TOTAL_ESTACOES5] = {2, 0, 1};
+
+static const char *TXT_INTRO_A5 =
+    "Você foi colocado para trabalhar nesta fábrica de guerra. A linha está parada e o capataz vigia tudo: nos locais de trabalho forçado, quem chamava atenção era punido. "
+    "Objetivo: leia as 3 fichas das estações (ESPAÇO perto delas) e religue a linha no PAINEL, na ordem certa. "
+    "Quando aparecer SEGURE [SHIFT], o capataz vai olhar: abaixe a cabeça segurando SHIFT, parado ou andando. Se ele te vir de cabeça erguida, você perde 1 vida.";
+
+static const char *TXT_DESTINO5 =
+    "A linha voltou a funcionar. Tudo o que sai daqui segue para a indústria e o exército alemães. "
+    "O trabalho forçado fazia parte da engrenagem da economia de guerra nazista, não era um efeito colateral. "
+    "De repente, uma sirene começa a tocar...";
+
+static const char *TXT_INTRO_B5 =
+    "ALERTA AÉREO! Em 1944, aviões aliados bombardearam a região industrial perto de Auschwitz. A sirene tocou e o teto da fábrica está cedendo: destroços caem do alto. "
+    "A SOMBRA no chão cresce e mostra onde cada pedaço vai cair. Fuja das sombras, corra até o ALÇAPÃO do abrigo, no canto direito, e aperte ESPAÇO. Ser atingido custa 1 vida.";
+
+static const char *TXT_INTRO_C5 =
+    "Você chegou ao subsolo. Aqui está Tadeusz, eletricista e membro de uma rede de resistência. Em 1944, o caos dos bombardeios abriu uma brecha para a resistência agir. "
+    "Ele recebeu uma mensagem em código, mas a chave foi dividida em 3 pedaços escondidos pela sala. Ache os 3 pedaços (ESPAÇO perto deles) e depois fale com o Tadeusz.";
+
+static const char *TXT_CIFRA5 =
+    "A resistência escreveu a mensagem em código. Cada letra do código (linha de cima) vale outra letra verdadeira, e a CHAVE abaixo diz quais. "
+    "Escolha a letra verdadeira da posição marcada com ^ e aperte ESPAÇO.";
 
 // cifra de substituicao: letra da cifra -> letra verdadeira (10 pares)
 static const char CIFRA5[] = "XKBFSVEIGD";
@@ -2683,11 +2718,10 @@ static const char *CARD_TEXTO5 =
     "um dos maiores atos de resistência judaica do Holocausto. Muitos não judeus, os \"Justos entre as Nações\", "
     "também arriscaram a vida para esconder perseguidos.";
 
-// posicoes dos pedacos de escombro (tabela fixa, sem aleatorio)
+// posicoes dos destrocos (tabela fixa, sem aleatorio)
 static const int TAB5_X[8] = {200, 480, 760, 1000, 340, 620, 900, 1140};
 static const int TAB5_Y[8] = {520, 600, 480, 650, 640, 520, 580, 500};
 
-// carrega imagens da sala 5 (fabrica, subsolo e capataz)
 int carregarImagens5(Imagens5 *im)
 {
     im->fabrica = al_load_bitmap(ARQ_FUNDO_SALA5_FABRICA);
@@ -2719,7 +2753,16 @@ int perto5(Jogador *j, float x, float y, float raio)
     return dx * dx + dy * dy <= raio * raio;
 }
 
-// escombro volta para o topo com um novo alvo da tabela
+// abre o painel de leitura (introducao, ficha, fragmento). "depois" = estado para onde volta ao fechar
+void mostrar5(Sala5 *s, const char *titulo, const char *texto, int depois)
+{
+    s->tituloAtivo = titulo;
+    s->textoAtivo = texto;
+    s->depois = depois;
+    s->estado = ESTADO5_LENDO;
+}
+
+// destroco volta para o topo com um novo alvo da tabela
 void novoEscombro5(Sala5 *s, int i)
 {
     s->escombros[i].alvoX = TAB5_X[s->padrao % 8];
@@ -2728,27 +2771,37 @@ void novoEscombro5(Sala5 *s, int i)
     s->padrao++;
 }
 
+void limparPainel5(Sala5 *s)
+{
+    int i;
+    for (i = 0; i < TOTAL_ESTACOES5; i++) s->ordemPainel[i] = -1;
+    s->qtdPainel = 0;
+    s->cursorPainel = 0;
+}
 
-
-// prepara uma fase. Tambem e o CHECKPOINT: restaura a fase dentro da mesma sala
+// prepara uma fase e mostra a introducao dela. Tambem e o CHECKPOINT:
+// restaura a fase atual dentro da mesma sala
 void iniciarFase5(Sala5 *s, Jogador *j, int fase)
 {
     int i;
-    s->estado = fase;
     s->checkpoint = fase;
     s->subsolo = (fase == ESTADO5_SUBSOLO);
     s->semProgresso = 0;
     s->erroTempo = 0;
     s->aviso = "";
+    s->iniciarAoFechar = -1;
 
     if (fase == ESTADO5_FABRICA)
     {
-        for (i = 0; i < TOTAL_ESTACOES5; i++) s->estacoes[i].ligada = 0;
-        s->proxima = 0;
-        s->estacaoAtiva = -1;
-        s->cicloCapataz = 0;   
-        s->punido = 0;         
+        for (i = 0; i < TOTAL_ESTACOES5; i++) s->estacoes[i].lida = 0;
+        s->lidas = 0;
+        s->avisoPainel = 0;
+        s->linhaLigada = 0;
+        limparPainel5(s);
+        s->cicloCapataz = 0;
+        s->punido = 0;
         j->x = 150; j->y = 620;
+        mostrar5(s, "Fábrica de guerra, 1943", TXT_INTRO_A5, ESTADO5_FABRICA);
     }
     else if (fase == ESTADO5_BOMBARDEIO)
     {
@@ -2758,8 +2811,10 @@ void iniciarFase5(Sala5 *s, Jogador *j, int fase)
         {
             novoEscombro5(s, i);
             s->escombros[i].y = -40 - i * 60;   // cada um cai em um momento
+            s->poeiras[i].tempo = 0;
         }
         j->x = 100; j->y = 600;
+        mostrar5(s, "ALERTA AÉREO!", TXT_INTRO_B5, ESTADO5_BOMBARDEIO);
     }
     else if (fase == ESTADO5_SUBSOLO)
     {
@@ -2768,8 +2823,7 @@ void iniciarFase5(Sala5 *s, Jogador *j, int fase)
         s->pos = 0;
         s->letra = 0;
         j->x = 150; j->y = 620;
-        s->aviso = TXT_BOMBA5;
-        s->erroTempo = MSG5_TEMPO * 2;
+        mostrar5(s, "Subsolo: a resistência", TXT_INTRO_C5, ESTADO5_SUBSOLO);
     }
 
     j->direcao = 0; j->frame = 0; j->contador = 0;
@@ -2778,29 +2832,36 @@ void iniciarFase5(Sala5 *s, Jogador *j, int fase)
 void iniciarSala5(Sala5 *s, Jogador *j)
 {
     memset(s, 0, sizeof(*s));
+    s->iniciarAoFechar = -1;
     s->estacoes[0].x = 220; s->estacoes[0].y = 500;
     s->estacoes[1].x = 600; s->estacoes[1].y = 500;
     s->estacoes[2].x = 930; s->estacoes[2].y = 500;
     s->fragmentos[0].x = 250; s->fragmentos[0].y = 600;
     s->fragmentos[1].x = 560; s->fragmentos[1].y = 500;
     s->fragmentos[2].x = 880; s->fragmentos[2].y = 640;
-    
-    j->vidas = 3;   // cada sala comeca com 3 vidas
+
+    // as vidas NAO sao restauradas: o jogador entra com as vidas que sobraram da sala 4
     iniciarFase5(s, j, ESTADO5_FABRICA);
 }
 
 // erro na sala 5: perderVida ja faz o flash vermelho e tira 1 vida.
-// se as vidas zeraram, ela devolve 1 e a gente restaura a fase atual (checkpoint)
-void errar5(Sala5 *s, Jogador *j)
+// se as vidas zeraram, ela devolve 1 e restauramos a fase atual (checkpoint)
+void errar5(Sala5 *s, Jogador *j, const char *motivo)
 {
     s->vidasPerdidas++;
     if (perderVida(j))
     {
         iniciarFase5(s, j, s->checkpoint);
+        s->reiniciou = 1;
+    }
+    else
+    {
+        s->aviso = motivo;
+        s->erroTempo = MSG5_TEMPO;
     }
 }
 
-// moverJogadorSala5: limita o jogador a nao sair da tela e a nao atravessar o teto do subsolo
+// reaproveita moverJogador (Shift ja reduz a velocidade) e so limita o chao
 void moverJogadorSala5(Jogador *j, ALLEGRO_KEYBOARD_STATE *teclado)
 {
     moverJogador(j, teclado);
@@ -2809,24 +2870,27 @@ void moverJogadorSala5(Jogador *j, ALLEGRO_KEYBOARD_STATE *teclado)
 
 void atualizarSala5(Sala5 *s, Jogador *j)
 {
+    int i;
     s->tempo++;
     if (s->erroTempo > 0) s->erroTempo--;
+    for (i = 0; i < TOTAL_ESCOMBROS5; i++)
+        if (s->poeiras[i].tempo > 0) s->poeiras[i].tempo--;
+
     if (s->estado == ESTADO5_FABRICA)
     {
         s->semProgresso++;
         s->cicloCapataz = (s->cicloCapataz + 1) % CAP5_CICLO;
         if (s->cicloCapataz == 0) s->punido = 0;
 
-        // capataz olhando e o jogador NAO esta agachado (Shift): perde 1 vida, uma vez por olhada
+        // capataz olhando e o jogador NAO esta de cabeca baixa (Shift): perde 1 vida, uma vez por olhada
         if (s->cicloCapataz >= CAP5_OLHAR && !s->punido && !j->furtivo)
         {
             s->punido = 1;
-            errar5(s, j);
+            errar5(s, j, "O capataz viu você de cabeça erguida! Quando aparecer SEGURE [SHIFT], abaixe a cabeça.");
         }
     }
     else if (s->estado == ESTADO5_BOMBARDEIO)
     {
-        int i;
         if (s->protecao > 0) s->protecao--;
         for (i = 0; i < TOTAL_ESCOMBROS5; i++)
         {
@@ -2834,57 +2898,28 @@ void atualizarSala5(Sala5 *s, Jogador *j)
             e->y = e->y + ESC5_VEL;
             if (e->y >= e->alvoY)   // chegou no chao
             {
+                s->poeiras[i].x = e->alvoX;
+                s->poeiras[i].y = e->alvoY;
+                s->poeiras[i].tempo = POEIRA5_DURACAO;
                 if (s->protecao == 0 && perto5(j, e->alvoX, e->alvoY, ESC5_RAIO))
                 {
                     s->protecao = ESC5_PROTECAO;
-                    errar5(s, j);
+                    errar5(s, j, "Atingido por destroços! Fuja das sombras: elas mostram onde vai cair.");
                     return;
                 }
                 novoEscombro5(s, i);
             }
         }
     }
-    else if (s->estado == ESTADO5_SUBSOLO) s->semProgresso++;
+    else if (s->estado == ESTADO5_SUBSOLO)
+    {
+        s->semProgresso++;
+    }
     else if (s->estado == ESTADO5_PORTA)
     {
         s->tempoPorta++;
         if (s->tempoPorta >= PORTA5_DURACAO) s->estado = ESTADO5_CONCLUIDA;
     }
-}
-
-void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte);
-void desenharBombardeio5(Sala5 *s);
-void desenharCapataz5(Sala5 *s, Imagens5 *im, ALLEGRO_FONT *fonte);
-void desenharIcone5(Jogador *j, Sala5 *s, ALLEGRO_FONT *fonte);
-void desenharProgresso5(Sala5 *s, ALLEGRO_FONT *fonte);
-void desenharPainel5(Sala5 *s, ALLEGRO_FONT *fonte);
-void desenharAviso5(Sala5 *s, ALLEGRO_FONT *fonte);
-void confirmarLetra5(Sala5 *s, Jogador *j);
-void desenharCifra5(Sala5 *s, ALLEGRO_FONT *fonte);
-void desenharCard5(Sala5 *s, ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo);
-void desenharTransicao5(Sala5 *s, ALLEGRO_FONT *fonte);
-
-void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spritesheet,
-                   ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo, ALLEGRO_FONT *fonteDescricao)
-{
-    if (s->subsolo) desenharCenario(im->subsolo);
-    else desenharCenario(im->fabrica);
-
-    desenharBombardeio5(s);
-    desenharObjetos5(s, fonte);
-    desenharCapataz5(s, im, fonte);
-    desenharJogador(j, spritesheet);
-    desenharIcone5(j, s, fonte);
-    desenharHUD(j, fonte);
-    desenharProgresso5(s, fonte);
-    desenharPainel5(s, fonte);
-    desenharAviso5(s, fonte);
-    desenharIdentidade(fonteTitulo, fonteDescricao);
-    desenharCifra5(s, fonte);
-    desenharCard5(s, fonte, fonteTitulo);
-    desenharTransicao5(s, fonte);
-    desenharFlash(j);               // flash vermelho ao perder vida
-    
 }
 
 int estacaoPerto5(Jogador *j, Sala5 *s)
@@ -2895,14 +2930,17 @@ int estacaoPerto5(Jogador *j, Sala5 *s)
     return -1;
 }
 
-
 int pertoDeAlgo5(Jogador *j, Sala5 *s)
 {
-    if (s->estado == ESTADO5_FABRICA && estacaoPerto5(j, s) != -1) return 1;
+    int i;
+    if (s->estado == ESTADO5_FABRICA)
+    {
+        if (estacaoPerto5(j, s) != -1) return 1;
+        if (perto5(j, PAINEL5_X, PAINEL5_Y, RAIO5)) return 1;
+    }
     if (s->estado == ESTADO5_BOMBARDEIO && perto5(j, ALCAPAO5_X, ALCAPAO5_Y, RAIO5 + 20)) return 1;
     if (s->estado == ESTADO5_SUBSOLO)
     {
-        int i;
         for (i = 0; i < TOTAL_FRAGMENTOS5; i++)
             if (!s->fragmentos[i].coletado && perto5(j, s->fragmentos[i].x, s->fragmentos[i].y, RAIO5)) return 1;
         if (perto5(j, TAD5_X, TAD5_Y, RAIO5 + 30)) return 1;
@@ -2910,232 +2948,75 @@ int pertoDeAlgo5(Jogador *j, Sala5 *s)
     return 0;
 }
 
-// chamada UMA vez a cada ESPACO
-void interagirSala5(Sala5 *s, Jogador *j)
+// estacoes que ainda nao foram colocadas no painel, na ordem embaralhada da lista
+int restantes5(Sala5 *s, int rest[])
 {
-    int i;
-    if (s->estado == ESTADO5_FABRICA)
+    int i, k, n = 0;
+    for (i = 0; i < TOTAL_ESTACOES5; i++)
     {
-        i = estacaoPerto5(j, s);
-        if (i == -1) return;
-        if (i == s->proxima)
-        {
-            s->estacoes[i].ligada = 1;
-            s->proxima++;
-            s->semProgresso = 0;
-            s->estacaoAtiva = i;
-            s->estado = ESTADO5_LENDO;
-        }
-        else
-        {
-            s->aviso = "A linha ainda não aceita essa estação. Siga o caminho do material, do começo ao fim.";
-            s->erroTempo = MSG5_TEMPO;
-        }
+        int est = ORDEM_LISTA5[i], usada = 0;
+        for (k = 0; k < s->qtdPainel; k++)
+            if (s->ordemPainel[k] == est) usada = 1;
+        if (!usada) rest[n++] = est;
     }
-    else if (s->estado == ESTADO5_LENDO)
-    {
-        if (s->proxima == TOTAL_ESTACOES5)
-            iniciarFase5(s, j, ESTADO5_BOMBARDEIO);
-        else
-            s->estado = ESTADO5_FABRICA;
-    }
-    else if (s->estado == ESTADO5_BOMBARDEIO)
-    {
-        if (perto5(j, ALCAPAO5_X, ALCAPAO5_Y, RAIO5 + 20))
-            iniciarFase5(s, j, ESTADO5_SUBSOLO);   // [C6]
-    }
-    else if (s->estado == ESTADO5_SUBSOLO)
-    {
-        for (i = 0; i < TOTAL_FRAGMENTOS5; i++)
-        {
-            Fragmento5 *f = &s->fragmentos[i];
-            if (!f->coletado && perto5(j, f->x, f->y, RAIO5))
-            {
-                f->coletado = 1;
-                s->coletados++;
-                s->semProgresso = 0;
-                return;
-            }
-        }
-        if (perto5(j, TAD5_X, TAD5_Y, RAIO5 + 30))
-        {
-            if (s->coletados < TOTAL_FRAGMENTOS5)
-            {
-                s->aviso = "Tadeusz: ainda falta parte da chave. Procure pela sala.";
-                s->erroTempo = MSG5_TEMPO;
-            }
-            else
-            {
-                s->estado = ESTADO5_CIFRA;   // [C7]
-            }
-        }
-    }
-    else if (s->estado == ESTADO5_CIFRA)
-    {
-        confirmarLetra5(s, j);
-    }
-    else if (s->estado == ESTADO5_CARD)
-    {
-        if (s->vidasPerdidas == 0) j->pontos++;   // 1 ponto se nao perdeu vida na sala
-        s->tempoPorta = 0;
-        s->estado = ESTADO5_PORTA;
-    }
+    return n;
 }
 
-void teclasSala5(Sala5 *s, Jogador *j, int tecla)
+// ESPACO no painel: coloca a estacao escolhida na proxima etapa
+void colocarEtapa5(Sala5 *s)
 {
-    if (tecla == ALLEGRO_KEY_SPACE) interagirSala5(s, j);
-    if (s->estado == ESTADO5_CIFRA)
-    {
-        if (tecla == ALLEGRO_KEY_UP || tecla == ALLEGRO_KEY_W) s->letra = (s->letra + 1) % 26;
-        if (tecla == ALLEGRO_KEY_DOWN || tecla == ALLEGRO_KEY_S) s->letra = (s->letra + 25) % 26;
-        if (tecla == ALLEGRO_KEY_Q) s->estado = ESTADO5_SUBSOLO;
-    }
-}
+    int rest[TOTAL_ESTACOES5], n, i, certo = 1;
+    n = restantes5(s, rest);
+    if (n == 0) return;
+    if (s->cursorPainel >= n) s->cursorPainel = n - 1;
+    s->ordemPainel[s->qtdPainel++] = rest[s->cursorPainel];
+    s->cursorPainel = 0;
 
-void desenharMarcador5(Sala5 *s, float x, float y, ALLEGRO_COLOR cor)
-{
-    float raio = 6 + ((s->tempo / 15) % 2) * 2;
-    al_draw_filled_circle(x, y, raio, cor);
-    al_draw_circle(x, y, raio + 4, cor, 1);
-}
-
-void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte)
-{
-    int i;
-    ALLEGRO_COLOR verde = al_map_rgb(120, 170, 100);
-    ALLEGRO_COLOR dourado = al_map_rgb(240, 210, 120);
-    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196);
-    int dica = (s->semProgresso >= DICA5) && ((s->tempo / 20) % 2 == 0);
-
-    if (s->estado == ESTADO5_FABRICA || s->estado == ESTADO5_LENDO)
+    if (s->qtdPainel == TOTAL_ESTACOES5)
     {
         for (i = 0; i < TOTAL_ESTACOES5; i++)
+            if (s->ordemPainel[i] != i) certo = 0;   // a ordem certa e 0, 1, 2
+
+        if (certo)
         {
-            Estacao5 *e = &s->estacoes[i];
-            if (e->ligada) desenharMarcador5(s, e->x, e->y - 110, verde);
-            else if (i == s->proxima && dica) desenharMarcador5(s, e->x, e->y - 110, dourado);
-            else desenharMarcador5(s, e->x, e->y - 110, bege);
+            s->linhaLigada = 1;
+            mostrar5(s, "A linha voltou a funcionar", TXT_DESTINO5, ESTADO5_FABRICA);
+            s->iniciarAoFechar = ESTADO5_BOMBARDEIO;
+        }
+        else
+        {
+            s->aviso = "Ordem errada. Releia as fichas: o que RECEBE o material vem antes do que ENVIA o produto.";
+            s->erroTempo = MSG5_TEMPO;
+            limparPainel5(s);   // sem perder vida: so recomeca o painel
         }
     }
-    if (s->estado == ESTADO5_BOMBARDEIO)
-    {
-        desenharMarcador5(s, ALCAPAO5_X, ALCAPAO5_Y - 20, dourado);
-        al_draw_text(fonte, bege, ALCAPAO5_X, ALCAPAO5_Y - 60, ALLEGRO_ALIGN_CENTER, "ALÇAPÃO");
-    }
-    if (s->estado == ESTADO5_SUBSOLO)
-    {
-        for (i = 0; i < TOTAL_FRAGMENTOS5; i++)
-            if (!s->fragmentos[i].coletado)
-                desenharMarcador5(s, s->fragmentos[i].x, s->fragmentos[i].y - 20,
-                                  (dica && i == 0) ? dourado : bege);
-        desenharMarcador5(s, TAD5_X, TAD5_Y - DESENHO_ALT - 20,
-                          (s->coletados == TOTAL_FRAGMENTOS5) ? dourado : bege);
-    }
 }
 
-void desenharBombardeio5(Sala5 *s)
+void tirarEtapa5(Sala5 *s)
 {
-    int i;
-    if (s->estado != ESTADO5_BOMBARDEIO) return;
-    // luz de emergencia: filtro vermelho que pulsa
-    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA,
-                             al_map_rgba(120, 0, 0, 40 + ((s->tempo / 20) % 2) * 30));
-    for (i = 0; i < TOTAL_ESCOMBROS5; i++)
+    if (s->qtdPainel > 0)
     {
-        Escombro5 *e = &s->escombros[i];
-        al_draw_filled_circle(e->alvoX, e->alvoY, 28, al_map_rgba(0, 0, 0, 120));   // sombra no chao
-        al_draw_filled_rectangle(e->alvoX - 14, e->y - 14, e->alvoX + 14, e->y + 14,
-                                 al_map_rgb(90, 85, 80));                            // escombro caindo
+        s->qtdPainel--;
+        s->ordemPainel[s->qtdPainel] = -1;
+        s->cursorPainel = 0;
     }
 }
 
-void desenharCapataz5(Sala5 *s, Imagens5 *im, ALLEGRO_FONT *fonte)
+// escreve "X=A K=M B=N " com os pares do fragmento f
+void textoFragmento5(int f, char *saida)
 {
-    int olhando = (s->cicloCapataz >= CAP5_OLHAR);
-    int frame = olhando ? 1 : 0;
-
-    if (s->subsolo || s->estado == ESTADO5_BOMBARDEIO) return;
-    al_draw_scaled_bitmap(im->capataz, frame * FRAME_LARG, 0, FRAME_LARG, FRAME_ALT,
-                          CAP5_X - DESENHO_LARG / 2, CAP5_Y - DESENHO_ALT,
-                          DESENHO_LARG, DESENHO_ALT, 0);
-    if (s->cicloCapataz >= CAP5_AVISO && s->estado == ESTADO5_FABRICA)
+    int k, n = 0;
+    for (k = INI_FRAG5[f]; k < FIM_FRAG5[f]; k++)
     {
-        al_draw_text(fonte, olhando ? al_map_rgb(200, 60, 50) : al_map_rgb(240, 210, 120),
-                     CAP5_X, CAP5_Y - DESENHO_ALT - 30, ALLEGRO_ALIGN_CENTER, "SEGURE [SHIFT]");
+        saida[n++] = CIFRA5[k];
+        saida[n++] = '=';
+        saida[n++] = CLARA5[k];
+        saida[n++] = ' ';
     }
+    saida[n] = '\0';
 }
 
-void desenharIcone5(Jogador *j, Sala5 *s, ALLEGRO_FONT *fonte)
-{
-    float x, y;
-    if (s->estado == ESTADO5_LENDO || s->estado == ESTADO5_CIFRA ||
-        s->estado == ESTADO5_CARD || s->estado == ESTADO5_PORTA) return;
-    if (!pertoDeAlgo5(j, s) || (s->tempo / 30) % 2 != 0) return;
-    x = j->x;
-    y = j->y - DESENHO_ALT - 40;
-    al_draw_filled_rectangle(x - 45, y, x + 45, y + 28, al_map_rgb(20, 20, 20));
-    al_draw_rectangle(x - 45, y, x + 45, y + 28, al_map_rgb(230, 230, 230), 2);
-    al_draw_text(fonte, al_map_rgb(230, 230, 230), x, y + 4, ALLEGRO_ALIGN_CENTER, "ESPAÇO");
-}
-
-// cartao de progresso + banner com o objetivo da fase
-void desenharProgresso5(Sala5 *s, ALLEGRO_FONT *fonte)
-{
-    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196);
-    const char *banner = "";
-
-    al_draw_filled_rounded_rectangle(520, 104, 760, 136, 8, 8, al_map_rgba(9, 12, 16, 220));
-    al_draw_rounded_rectangle(520, 104, 760, 136, 8, 8, al_map_rgba(210, 190, 150, 150), 1);
-
-    if (s->estado == ESTADO5_FABRICA || s->estado == ESTADO5_LENDO)
-    {
-        al_draw_textf(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "ESTAÇÕES %d/%d", s->proxima, TOTAL_ESTACOES5);
-        banner = "Ligue a linha na ordem do material: do começo ao fim da produção.";
-    }
-    else if (s->estado == ESTADO5_BOMBARDEIO)
-    {
-        al_draw_text(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "CORRA!");
-        banner = "Fuja das sombras no chão e chegue ao alçapão.";
-    }
-    else if (s->estado == ESTADO5_SUBSOLO)
-    {
-        al_draw_textf(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "FRAGMENTOS %d/%d", s->coletados, TOTAL_FRAGMENTOS5);
-        banner = "Ache os 3 pedaços da chave e fale com o Tadeusz.";
-    }
-    else
-    {
-        al_draw_text(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "DECIFRE");
-    }
-
-    if (banner[0] != '\0')
-    {
-        al_draw_filled_rounded_rectangle(140, 142, 1140, 172, 8, 8, al_map_rgba(9, 12, 16, 200));
-        al_draw_text(fonte, bege, 640, 148, ALLEGRO_ALIGN_CENTER, banner);
-    }
-}
-
-void desenharPainel5(Sala5 *s, ALLEGRO_FONT *fonte)
-{
-    if (s->estado != ESTADO5_LENDO) return;
-    al_draw_filled_rounded_rectangle(80, 450, LARGURA_TELA - 80, 695, 12, 12, al_map_rgba(9, 12, 16, 235));
-    al_draw_rounded_rectangle(80, 450, LARGURA_TELA - 80, 695, 12, 12, al_map_rgba(210, 190, 150, 170), 1);
-    al_draw_text(fonte, al_map_rgb(210, 190, 150), 105, 467, 0, TITULO_EST5[s->estacaoAtiva]);
-    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196), 105, 505, LARGURA_TELA - 210, 26, 0,
-                           TXT_EST5[s->estacaoAtiva]);
-    al_draw_text(fonte, al_map_rgb(150, 145, 135), LARGURA_TELA - 105, 668, ALLEGRO_ALIGN_RIGHT,
-                 "[ESPAÇO] continuar");
-}
-
-void desenharAviso5(Sala5 *s, ALLEGRO_FONT *fonte)
-{
-    if (s->erroTempo <= 0 || s->estado == ESTADO5_CIFRA || s->estado == ESTADO5_LENDO) return;
-    al_draw_filled_rounded_rectangle(150, 600, 1130, 690, 10, 10, al_map_rgba(9, 12, 16, 235));
-    al_draw_rounded_rectangle(150, 600, 1130, 690, 10, 10, al_map_rgba(210, 190, 150, 170), 1);
-    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196), 640, 615, 940, 24, ALLEGRO_ALIGN_CENTER, s->aviso);
-}
-
-// monta o texto "X=A K=M ..." so com os pares dos fragmentos ja coletados
+// monta o texto da chave so com os pares dos fragmentos ja coletados
 void montarChave5(Sala5 *s, char *saida)
 {
     int f, k, n = 0;
@@ -3175,9 +3056,383 @@ void confirmarLetra5(Sala5 *s, Jogador *j)
     }
 }
 
+// chamada UMA vez a cada ESPACO
+void interagirSala5(Sala5 *s, Jogador *j)
+{
+    int i;
+    if (s->estado == ESTADO5_FABRICA)
+    {
+        i = estacaoPerto5(j, s);
+        if (i != -1)
+        {
+            // le a ficha da estacao (nao perde vida, nao importa a ordem)
+            if (!s->estacoes[i].lida)
+            {
+                s->estacoes[i].lida = 1;
+                s->lidas++;
+                s->semProgresso = 0;
+                if (s->lidas == TOTAL_ESTACOES5) s->avisoPainel = 1;
+            }
+            mostrar5(s, TITULO_EST5[i], TXT_EST5[i], ESTADO5_FABRICA);
+        }
+        else if (perto5(j, PAINEL5_X, PAINEL5_Y, RAIO5))
+        {
+            if (s->lidas < TOTAL_ESTACOES5)
+            {
+                snprintf(s->buffer, sizeof(s->buffer),
+                         "O painel só funciona se você souber o que cada estação faz. Leia as fichas das estações antes. Faltam %d.",
+                         TOTAL_ESTACOES5 - s->lidas);
+                s->aviso = s->buffer;
+                s->erroTempo = MSG5_TEMPO;
+            }
+            else
+            {
+                limparPainel5(s);
+                s->estado = ESTADO5_PAINEL;
+            }
+        }
+    }
+    else if (s->estado == ESTADO5_LENDO)
+    {
+        s->reiniciou = 0;
+        if (s->iniciarAoFechar >= 0)
+        {
+            i = s->iniciarAoFechar;
+            s->iniciarAoFechar = -1;
+            iniciarFase5(s, j, i);
+        }
+        else
+        {
+            s->estado = s->depois;
+            if (s->avisoPainel)
+            {
+                s->avisoPainel = 0;
+                s->aviso = "Você leu as 3 fichas. Agora vá ao PAINEL DE CONTROLE (ele está piscando) e aperte ESPAÇO.";
+                s->erroTempo = MSG5_TEMPO;
+            }
+        }
+    }
+    else if (s->estado == ESTADO5_PAINEL)
+    {
+        colocarEtapa5(s);
+    }
+    else if (s->estado == ESTADO5_BOMBARDEIO)
+    {
+        if (perto5(j, ALCAPAO5_X, ALCAPAO5_Y, RAIO5 + 20))
+            iniciarFase5(s, j, ESTADO5_SUBSOLO);
+    }
+    else if (s->estado == ESTADO5_SUBSOLO)
+    {
+        for (i = 0; i < TOTAL_FRAGMENTOS5; i++)
+        {
+            Fragmento5 *f = &s->fragmentos[i];
+            if (!f->coletado && perto5(j, f->x, f->y, RAIO5))
+            {
+                f->coletado = 1;
+                s->coletados++;
+                s->semProgresso = 0;
+                textoFragmento5(i, s->pares);
+                snprintf(s->buffer, sizeof(s->buffer),
+                         "Pedaço %d de %d da chave. Cada par mostra uma letra do código e a letra verdadeira dela: %s. Todos os pedaços ficam na tela de decifrar.",
+                         s->coletados, TOTAL_FRAGMENTOS5, s->pares);
+                mostrar5(s, "Fragmento da chave", s->buffer, ESTADO5_SUBSOLO);
+                return;
+            }
+        }
+        if (perto5(j, TAD5_X, TAD5_Y, RAIO5 + 30))
+        {
+            if (s->coletados < TOTAL_FRAGMENTOS5)
+            {
+                s->aviso = "Tadeusz: ainda falta parte da chave. Procure pela sala.";
+                s->erroTempo = MSG5_TEMPO;
+            }
+            else
+            {
+                s->estado = ESTADO5_CIFRA;
+            }
+        }
+    }
+    else if (s->estado == ESTADO5_CIFRA)
+    {
+        confirmarLetra5(s, j);
+    }
+    else if (s->estado == ESTADO5_CARD)
+    {
+        if (s->vidasPerdidas == 0) j->pontos++;   // 1 ponto se nao perdeu vida na sala
+        s->tempoPorta = 0;
+        s->estado = ESTADO5_PORTA;
+    }
+}
+
+void teclasSala5(Sala5 *s, Jogador *j, int tecla)
+{
+    int cima = (tecla == ALLEGRO_KEY_UP || tecla == ALLEGRO_KEY_W);
+    int baixo = (tecla == ALLEGRO_KEY_DOWN || tecla == ALLEGRO_KEY_S);
+
+    if (tecla == ALLEGRO_KEY_SPACE) interagirSala5(s, j);
+
+    if (s->estado == ESTADO5_PAINEL)
+    {
+        int rest[TOTAL_ESTACOES5];
+        int n = restantes5(s, rest);
+        if (cima && n > 0) s->cursorPainel = (s->cursorPainel + n - 1) % n;
+        if (baixo && n > 0) s->cursorPainel = (s->cursorPainel + 1) % n;
+        if (tecla == ALLEGRO_KEY_BACKSPACE) tirarEtapa5(s);
+        if (tecla == ALLEGRO_KEY_Q) s->estado = ESTADO5_FABRICA;
+    }
+    else if (s->estado == ESTADO5_CIFRA)
+    {
+        if (cima) s->letra = (s->letra + 1) % 26;
+        if (baixo) s->letra = (s->letra + 25) % 26;
+        if (tecla == ALLEGRO_KEY_Q) s->estado = ESTADO5_SUBSOLO;
+    }
+}
+
+// desenho 
+
+void desenharMarcador5(Sala5 *s, float x, float y, ALLEGRO_COLOR cor)
+{
+    float raio = 6 + ((s->tempo / 15) % 2) * 2;
+    al_draw_filled_circle(x, y, raio, cor);
+    al_draw_circle(x, y, raio + 4, cor, 1);
+}
+
+void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    int i, proxima = -1;
+    ALLEGRO_COLOR verde = al_map_rgb(120, 170, 100);
+    ALLEGRO_COLOR dourado = al_map_rgb(240, 210, 120);
+    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196);
+    int dica = (s->semProgresso >= DICA5) && ((s->tempo / 20) % 2 == 0);
+
+    if (s->estado == ESTADO5_CIFRA || s->estado == ESTADO5_CARD ||
+        s->estado == ESTADO5_PORTA || s->estado == ESTADO5_CONCLUIDA) return;
+
+    if (s->checkpoint == ESTADO5_FABRICA)
+    {
+        for (i = TOTAL_ESTACOES5 - 1; i >= 0; i--)
+            if (!s->estacoes[i].lida) proxima = i;   // primeira ficha ainda nao lida
+
+        for (i = 0; i < TOTAL_ESTACOES5; i++)
+        {
+            Estacao5 *e = &s->estacoes[i];
+            if (e->lida) desenharMarcador5(s, e->x, e->y - 110, verde);
+            else if (i == proxima && dica) desenharMarcador5(s, e->x, e->y - 110, dourado);
+            else desenharMarcador5(s, e->x, e->y - 110, bege);
+        }
+        // painel de controle: pisca em dourado quando as 3 fichas ja foram lidas
+        desenharMarcador5(s, PAINEL5_X, PAINEL5_Y - 110, (s->lidas == TOTAL_ESTACOES5) ? dourado : bege);
+        al_draw_text(fonte, bege, PAINEL5_X, PAINEL5_Y - 150, ALLEGRO_ALIGN_CENTER, "PAINEL");
+    }
+    else if (s->checkpoint == ESTADO5_BOMBARDEIO)
+    {
+        desenharMarcador5(s, ALCAPAO5_X, ALCAPAO5_Y - 20, dourado);
+        al_draw_text(fonte, bege, ALCAPAO5_X, ALCAPAO5_Y - 60, ALLEGRO_ALIGN_CENTER, "ALÇAPÃO");
+    }
+    else if (s->checkpoint == ESTADO5_SUBSOLO)
+    {
+        for (i = 0; i < TOTAL_FRAGMENTOS5; i++)
+            if (!s->fragmentos[i].coletado)
+                desenharMarcador5(s, s->fragmentos[i].x, s->fragmentos[i].y - 20,
+                                  (dica && i == 0) ? dourado : bege);
+        desenharMarcador5(s, TAD5_X, TAD5_Y - DESENHO_ALT - 20,
+                          (s->coletados == TOTAL_FRAGMENTOS5) ? dourado : bege);
+    }
+}
+
+void desenharBombardeio5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    int i;
+    if (s->checkpoint != ESTADO5_BOMBARDEIO) return;
+    if (s->estado != ESTADO5_BOMBARDEIO && s->estado != ESTADO5_LENDO) return;
+
+    // luz da fabrica falhando: escurece e clareia (o vermelho fica so para o dano)
+    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA,
+                             al_map_rgba(0, 0, 0, 60 + ((s->tempo / 10) % 3) * 25));
+
+    for (i = 0; i < TOTAL_ESCOMBROS5; i++)
+    {
+        Escombro5 *e = &s->escombros[i];
+        float t = (e->y + 40) / (e->alvoY + 40);   // 0 = no topo, 1 = chegando no chao
+        if (t < 0) t = 0;
+        if (t > 1) t = 1;
+
+        // a sombra cresce conforme o destroco se aproxima
+        al_draw_filled_circle(e->alvoX, e->alvoY, 8 + 22 * t, al_map_rgba(0, 0, 0, 110));
+        al_draw_circle(e->alvoX, e->alvoY, 8 + 22 * t, al_map_rgba(240, 210, 120, 150), 1);
+
+        // destroco com rastro de poeira
+        al_draw_line(e->alvoX, e->y - 55, e->alvoX, e->y - 14, al_map_rgba(150, 140, 130, 120), 3);
+        al_draw_filled_rectangle(e->alvoX - 14, e->y - 14, e->alvoX + 14, e->y + 14, al_map_rgb(95, 90, 85));
+        al_draw_filled_rectangle(e->alvoX - 14, e->y + 6, e->alvoX + 14, e->y + 14, al_map_rgb(60, 56, 52));
+
+        // poeira do impacto
+        if (s->poeiras[i].tempo > 0)
+        {
+            float raio = 10 + (POEIRA5_DURACAO - s->poeiras[i].tempo) * 2;
+            al_draw_filled_circle(s->poeiras[i].x, s->poeiras[i].y, raio,
+                                  al_map_rgba(140, 130, 120, s->poeiras[i].tempo * 8));
+        }
+    }
+
+    if (s->estado == ESTADO5_BOMBARDEIO && (s->tempo / 20) % 2 == 0)
+        al_draw_text(fonte, al_map_rgb(200, 60, 50), LARGURA_TELA / 2, 182, ALLEGRO_ALIGN_CENTER,
+                     "ALERTA AÉREO - SIRENE");
+}
+
+void desenharCapataz5(Sala5 *s, Imagens5 *im, ALLEGRO_FONT *fonte)
+{
+    int olhando = (s->cicloCapataz >= CAP5_OLHAR);
+    int frame = olhando ? 1 : 0;
+
+    if (s->checkpoint != ESTADO5_FABRICA) return;
+    if (s->estado != ESTADO5_FABRICA && s->estado != ESTADO5_LENDO && s->estado != ESTADO5_PAINEL) return;
+
+    al_draw_scaled_bitmap(im->capataz, frame * FRAME_LARG, 0, FRAME_LARG, FRAME_ALT,
+                          CAP5_X - DESENHO_LARG / 2, CAP5_Y - DESENHO_ALT,
+                          DESENHO_LARG, DESENHO_ALT, 0);
+    if (s->cicloCapataz >= CAP5_AVISO && s->estado == ESTADO5_FABRICA)
+    {
+        al_draw_text(fonte, olhando ? al_map_rgb(200, 60, 50) : al_map_rgb(240, 210, 120),
+                     CAP5_X, CAP5_Y - DESENHO_ALT - 30, ALLEGRO_ALIGN_CENTER, "SEGURE [SHIFT]");
+    }
+}
+
+void desenharIcone5(Jogador *j, Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    float x, y;
+    if (s->estado == ESTADO5_LENDO || s->estado == ESTADO5_CIFRA || s->estado == ESTADO5_PAINEL ||
+        s->estado == ESTADO5_CARD || s->estado == ESTADO5_PORTA || s->estado == ESTADO5_CONCLUIDA) return;
+    if (!pertoDeAlgo5(j, s) || (s->tempo / 30) % 2 != 0) return;
+    x = j->x;
+    y = j->y - DESENHO_ALT - 40;
+    al_draw_filled_rectangle(x - 45, y, x + 45, y + 28, al_map_rgb(20, 20, 20));
+    al_draw_rectangle(x - 45, y, x + 45, y + 28, al_map_rgb(230, 230, 230), 2);
+    al_draw_text(fonte, al_map_rgb(230, 230, 230), x, y + 4, ALLEGRO_ALIGN_CENTER, "ESPAÇO");
+}
+
+// cartao de progresso + banner com o objetivo da fase
+void desenharProgresso5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196);
+    const char *banner = "";
+
+    al_draw_filled_rounded_rectangle(520, 104, 760, 136, 8, 8, al_map_rgba(9, 12, 16, 220));
+    al_draw_rounded_rectangle(520, 104, 760, 136, 8, 8, al_map_rgba(210, 190, 150, 150), 1);
+
+    if (s->estado == ESTADO5_CIFRA)
+    {
+        al_draw_text(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "DECIFRE");
+    }
+    else if (s->estado == ESTADO5_CARD || s->estado == ESTADO5_PORTA || s->estado == ESTADO5_CONCLUIDA)
+    {
+        al_draw_text(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "CONCLUÍDO");
+    }
+    else if (s->checkpoint == ESTADO5_FABRICA)
+    {
+        if (s->lidas < TOTAL_ESTACOES5)
+        {
+            al_draw_textf(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "FICHAS %d/%d", s->lidas, TOTAL_ESTACOES5);
+            banner = "Leia as 3 fichas das estações: chegue perto e aperte ESPAÇO.";
+        }
+        else
+        {
+            al_draw_text(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "PAINEL");
+            banner = "Vá ao PAINEL DE CONTROLE (ESPAÇO) e religue a linha na ordem certa.";
+        }
+    }
+    else if (s->checkpoint == ESTADO5_BOMBARDEIO)
+    {
+        al_draw_text(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "CORRA!");
+        banner = "Fuja das sombras (ali caem destroços) e chegue ao alçapão, à direita.";
+    }
+    else
+    {
+        al_draw_textf(fonte, bege, 640, 112, ALLEGRO_ALIGN_CENTER, "FRAGMENTOS %d/%d", s->coletados, TOTAL_FRAGMENTOS5);
+        banner = "Ache os 3 pedaços da chave e fale com o Tadeusz.";
+    }
+
+    if (banner[0] != '\0')
+    {
+        al_draw_filled_rounded_rectangle(140, 142, 1140, 172, 8, 8, al_map_rgba(9, 12, 16, 200));
+        al_draw_text(fonte, bege, 640, 148, ALLEGRO_ALIGN_CENTER, banner);
+    }
+}
+
+// painel de leitura: introducao, fichas e fragmentos
+void desenharPainel5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    if (s->estado != ESTADO5_LENDO) return;
+    al_draw_filled_rounded_rectangle(80, 450, LARGURA_TELA - 80, 695, 12, 12, al_map_rgba(9, 12, 16, 235));
+    al_draw_rounded_rectangle(80, 450, LARGURA_TELA - 80, 695, 12, 12, al_map_rgba(210, 190, 150, 170), 1);
+    al_draw_text(fonte, al_map_rgb(210, 190, 150), 105, 467, 0, s->tituloAtivo);
+    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196), 105, 505, LARGURA_TELA - 210, 26, 0,
+                           s->textoAtivo);
+    if (s->reiniciou)
+        al_draw_text(fonte, al_map_rgb(200, 60, 50), 105, 668, 0, "Suas vidas acabaram. Esta fase recomeçou.");
+    al_draw_text(fonte, al_map_rgb(150, 145, 135), LARGURA_TELA - 105, 668, ALLEGRO_ALIGN_RIGHT,
+                 "[ESPAÇO] continuar");
+}
+
+void desenharAviso5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    if (s->erroTempo <= 0 || s->estado == ESTADO5_CIFRA ||
+        s->estado == ESTADO5_LENDO || s->estado == ESTADO5_PAINEL) return;
+    al_draw_filled_rounded_rectangle(150, 600, 1130, 690, 10, 10, al_map_rgba(9, 12, 16, 235));
+    al_draw_rounded_rectangle(150, 600, 1130, 690, 10, 10, al_map_rgba(210, 190, 150, 170), 1);
+    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196), 640, 615, 940, 24, ALLEGRO_ALIGN_CENTER, s->aviso);
+}
+
+// painel de controle: o jogador escolhe a ordem da producao usando as fichas
+void desenharPainelOrdem5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    int i, n, rest[TOTAL_ESTACOES5];
+    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196);
+    ALLEGRO_COLOR dourado = al_map_rgb(210, 190, 150);
+    ALLEGRO_COLOR cinza = al_map_rgb(150, 145, 135);
+
+    if (s->estado != ESTADO5_PAINEL) return;
+    n = restantes5(s, rest);
+
+    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA, al_map_rgba(0, 0, 0, 200));
+    al_draw_filled_rounded_rectangle(100, 130, 1180, 660, 12, 12, al_map_rgba(9, 12, 16, 245));
+    al_draw_rounded_rectangle(100, 130, 1180, 660, 12, 12, al_map_rgba(210, 190, 150, 200), 2);
+    al_draw_text(fonte, dourado, 130, 148, 0, "PAINEL DE CONTROLE DA LINHA");
+    al_draw_multiline_text(fonte, bege, 130, 182, 1020, 26, 0,
+                           "Religue a linha na ordem do material: da etapa que RECEBE até a que ENVIA. Use o que você leu nas 3 fichas.");
+
+    for (i = 0; i < TOTAL_ESTACOES5; i++)
+    {
+        float x = 130 + i * 340;
+        al_draw_filled_rounded_rectangle(x, 260, x + 320, 330, 8, 8, al_map_rgb(48, 38, 26));
+        al_draw_rounded_rectangle(x, 260, x + 320, 330, 8, 8, dourado, 1);
+        al_draw_textf(fonte, dourado, x + 12, 268, 0, "%dª etapa", i + 1);
+        if (s->ordemPainel[i] != -1)
+            al_draw_text(fonte, bege, x + 12, 298, 0, NOME_EST5[s->ordemPainel[i]]);
+    }
+
+    al_draw_text(fonte, dourado, 130, 360, 0, "Estações que faltam:");
+    for (i = 0; i < n; i++)
+    {
+        float y = 395 + i * 42;
+        if (i == s->cursorPainel)
+        {
+            al_draw_filled_rounded_rectangle(130, y - 6, 1150, y + 30, 6, 6, al_map_rgb(70, 58, 38));
+            al_draw_rounded_rectangle(130, y - 6, 1150, y + 30, 6, 6, dourado, 1);
+        }
+        al_draw_text(fonte, bege, 150, y + 2, 0, NOME_EST5[rest[i]]);
+    }
+
+    if (s->erroTempo > 0)
+        al_draw_multiline_text(fonte, al_map_rgb(200, 60, 50), 640, 545, 1000, 24, ALLEGRO_ALIGN_CENTER, s->aviso);
+    al_draw_text(fonte, cinza, 640, 620, ALLEGRO_ALIGN_CENTER,
+                 "SETAS escolhem | [ESPAÇO] coloca | [BACKSPACE] tira | [Q] fecha");
+}
+
 void desenharCifra5(Sala5 *s, ALLEGRO_FONT *fonte)
 {
     char linha[40];
+    char marca[40];
     char chave[48];
     int i;
     ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196);
@@ -3187,10 +3442,12 @@ void desenharCifra5(Sala5 *s, ALLEGRO_FONT *fonte)
     montarChave5(s, chave);
 
     al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA, al_map_rgba(0, 0, 0, 200));
-    al_draw_filled_rounded_rectangle(140, 130, 1140, 620, 12, 12, al_map_rgba(9, 12, 16, 245));
-    al_draw_rounded_rectangle(140, 130, 1140, 620, 12, 12, al_map_rgba(210, 190, 150, 200), 2);
-    al_draw_text(fonte, dourado, 170, 150, 0, "MENSAGEM DA RESISTÊNCIA");
-    al_draw_text(fonte, bege, 640, 230, ALLEGRO_ALIGN_CENTER, MENSAGEM_CIFRADA5);
+    al_draw_filled_rounded_rectangle(140, 130, 1140, 625, 12, 12, al_map_rgba(9, 12, 16, 245));
+    al_draw_rounded_rectangle(140, 130, 1140, 625, 12, 12, al_map_rgba(210, 190, 150, 200), 2);
+    al_draw_text(fonte, dourado, 170, 148, 0, "MENSAGEM DA RESISTÊNCIA");
+    al_draw_multiline_text(fonte, bege, 170, 185, 940, 26, 0, TXT_CIFRA5);
+
+    al_draw_text(fonte, bege, 640, 290, ALLEGRO_ALIGN_CENTER, MENSAGEM_CIFRADA5);
 
     // linha de baixo: letras ja acertadas, a letra escolhida agora e "_" nas que faltam
     for (i = 0; MENSAGEM5[i] != '\0'; i++)
@@ -3199,16 +3456,23 @@ void desenharCifra5(Sala5 *s, ALLEGRO_FONT *fonte)
         else if (i < s->pos) linha[i] = MENSAGEM5[i];
         else if (i == s->pos) linha[i] = 'A' + s->letra;
         else linha[i] = '_';
+        marca[i] = (i == s->pos) ? '^' : ' ';
     }
     linha[i] = '\0';
-    al_draw_text(fonte, al_map_rgb(240, 210, 120), 640, 280, ALLEGRO_ALIGN_CENTER, linha);
+    marca[i] = '\0';
+    al_draw_text(fonte, al_map_rgb(240, 210, 120), 640, 325, ALLEGRO_ALIGN_CENTER, linha);
+    al_draw_text(fonte, al_map_rgb(240, 210, 120), 640, 352, ALLEGRO_ALIGN_CENTER, marca);
 
-    al_draw_text(fonte, dourado, 170, 360, 0, "CHAVE (cifra=letra):");
-    al_draw_text(fonte, bege, 170, 395, 0, chave);
+    al_draw_textf(fonte, bege, 640, 400, ALLEGRO_ALIGN_CENTER,
+                  "Letra do código: %c   Procure na chave: qual letra verdadeira ela vale?",
+                  MENSAGEM_CIFRADA5[s->pos]);
+
+    al_draw_text(fonte, dourado, 170, 450, 0, "CHAVE (código=letra verdadeira):");
+    al_draw_text(fonte, bege, 170, 485, 0, chave);
 
     if (s->erroTempo > 0)
-        al_draw_text(fonte, al_map_rgb(200, 60, 50), 640, 520, ALLEGRO_ALIGN_CENTER, s->aviso);
-    al_draw_text(fonte, al_map_rgb(150, 145, 135), 640, 575, ALLEGRO_ALIGN_CENTER,
+        al_draw_text(fonte, al_map_rgb(200, 60, 50), 640, 540, ALLEGRO_ALIGN_CENTER, s->aviso);
+    al_draw_text(fonte, al_map_rgb(150, 145, 135), 640, 585, ALLEGRO_ALIGN_CENTER,
                  "SETAS cima/baixo trocam a letra | [ESPAÇO] confirma | [Q] fecha");
 }
 
@@ -3224,19 +3488,14 @@ void desenharCard5(Sala5 *s, ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo)
     al_draw_textf(fonte, al_map_rgb(240, 210, 120), LARGURA_TELA / 2, 420, ALLEGRO_ALIGN_CENTER,
                   "Mensagem decifrada: %s", MENSAGEM5);
     al_draw_text(fonte, al_map_rgb(210, 190, 150), LARGURA_TELA / 2, 460, ALLEGRO_ALIGN_CENTER,
-                 "Tadeusz entregou o Alicate. (Item do jogo, fictício: não é um fato histórico.)");
+                 "Tadeusz entregou o Alicate.");
     al_draw_text(fonte, al_map_rgb(150, 145, 135), LARGURA_TELA / 2, 540, ALLEGRO_ALIGN_CENTER,
                  "[ESPAÇO] continuar");
 }
 
 void desenharTransicao5(Sala5 *s, ALLEGRO_FONT *fonte)
 {
-    if (s->estado == ESTADO5_FABRICA && s->tempo < FADE5_ENTRADA)
-    {
-        int alfa = 255 - s->tempo * 255 / FADE5_ENTRADA;
-        al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA, al_map_rgba(0, 0, 0, alfa));
-    }
-    else if (s->estado == ESTADO5_PORTA)
+    if (s->estado == ESTADO5_PORTA)
     {
         int alfa = s->tempoPorta * 255 / PORTA5_DURACAO;
         if (alfa > 255) alfa = 255;
@@ -3248,6 +3507,34 @@ void desenharTransicao5(Sala5 *s, ALLEGRO_FONT *fonte)
         al_draw_text(fonte, al_map_rgb(238, 224, 196), LARGURA_TELA / 2, ALTURA_TELA / 2,
                      ALLEGRO_ALIGN_CENTER, "SALA 6 - em construção");
     }
+    else if (s->tempo < FADE5_ENTRADA)
+    {
+        int alfa = 255 - s->tempo * 255 / FADE5_ENTRADA;
+        al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA, al_map_rgba(0, 0, 0, alfa));
+    }
+}
+
+void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spritesheet,
+                   ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo, ALLEGRO_FONT *fonteDescricao)
+{
+    if (s->subsolo) desenharCenario(im->subsolo);
+    else desenharCenario(im->fabrica);
+
+    desenharObjetos5(s, fonte);
+    desenharCapataz5(s, im, fonte);
+    desenharBombardeio5(s, fonte);
+    desenharJogador(j, spritesheet);
+    desenharIcone5(j, s, fonte);
+    desenharHUD(j, fonte);
+    desenharProgresso5(s, fonte);
+    desenharPainel5(s, fonte);
+    desenharAviso5(s, fonte);
+    desenharIdentidade(fonteTitulo, fonteDescricao);
+    desenharPainelOrdem5(s, fonte);
+    desenharCifra5(s, fonte);
+    desenharCard5(s, fonte, fonteTitulo);
+    desenharTransicao5(s, fonte);
+    desenharFlash(j);   // flash vermelho ao perder vida
 }
 
 
