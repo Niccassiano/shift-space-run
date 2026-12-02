@@ -3537,6 +3537,8 @@ void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spriteshe
     desenharFlash(j);   // flash vermelho ao perder vida
 }
 
+// fim da sala 5 - completa e testada, nao mexer no codigo.
+
 
 
 int main(void)
