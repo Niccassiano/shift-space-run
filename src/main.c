@@ -249,6 +249,7 @@ typedef struct
 
     // efeito visual, contador de frames restantes do flash vermelho
     int flash;
+    int alicate;
 } Jogador;
 
 // objeto que o jogador pode interagir, ler e pegar pontos
@@ -301,6 +302,7 @@ void iniciarJogador(Jogador *j)
 
     // efeito visual de flash vermelho
     j->flash = 0;
+    j->alicate = 0;
 }
 // inicia com uma funcao que carrega o ponteiro do jogo e suas vidas, pontos e etc
 
@@ -2838,6 +2840,11 @@ void atualizarSala5(Sala5 *s, Jogador *j)
         }
     }
     else if (s->estado == ESTADO5_SUBSOLO) s->semProgresso++;
+    else if (s->estado == ESTADO5_PORTA)
+    {
+        s->tempoPorta++;
+        if (s->tempoPorta >= PORTA5_DURACAO) s->estado = ESTADO5_CONCLUIDA;
+    }
 }
 
 void desenharObjetos5(Sala5 *s, ALLEGRO_FONT *fonte);
@@ -2848,6 +2855,9 @@ void desenharProgresso5(Sala5 *s, ALLEGRO_FONT *fonte);
 void desenharPainel5(Sala5 *s, ALLEGRO_FONT *fonte);
 void desenharAviso5(Sala5 *s, ALLEGRO_FONT *fonte);
 void confirmarLetra5(Sala5 *s, Jogador *j);
+void desenharCifra5(Sala5 *s, ALLEGRO_FONT *fonte);
+void desenharCard5(Sala5 *s, ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo);
+void desenharTransicao5(Sala5 *s, ALLEGRO_FONT *fonte);
 
 void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spritesheet,
                    ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo, ALLEGRO_FONT *fonteDescricao)
@@ -2865,6 +2875,9 @@ void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spriteshe
     desenharPainel5(s, fonte);
     desenharAviso5(s, fonte);
     desenharIdentidade(fonteTitulo, fonteDescricao);
+    desenharCifra5(s, fonte);
+    desenharCard5(s, fonte, fonteTitulo);
+    desenharTransicao5(s, fonte);
     desenharFlash(j);               // flash vermelho ao perder vida
     
 }
@@ -2955,6 +2968,12 @@ void interagirSala5(Sala5 *s, Jogador *j)
     else if (s->estado == ESTADO5_CIFRA)
     {
         confirmarLetra5(s, j);
+    }
+    else if (s->estado == ESTADO5_CARD)
+    {
+        if (s->vidasPerdidas == 0) j->pontos++;   // 1 ponto se nao perdeu vida na sala
+        s->tempoPorta = 0;
+        s->estado = ESTADO5_PORTA;
     }
 }
 
@@ -3140,7 +3159,8 @@ void confirmarLetra5(Sala5 *s, Jogador *j)
         s->letra = 0;
         if (MENSAGEM5[s->pos] == '\0')
         {
-            s->estado = ESTADO5_CARD;   
+            j->alicate = 1;
+            s->estado = ESTADO5_CARD;
         }
     }
     else
@@ -3185,6 +3205,44 @@ void desenharCifra5(Sala5 *s, ALLEGRO_FONT *fonte)
         al_draw_text(fonte, al_map_rgb(200, 60, 50), 640, 520, ALLEGRO_ALIGN_CENTER, s->aviso);
     al_draw_text(fonte, al_map_rgb(150, 145, 135), 640, 575, ALLEGRO_ALIGN_CENTER,
                  "SETAS cima/baixo trocam a letra | [ESPAÇO] confirma | [Q] fecha");
+}
+
+void desenharCard5(Sala5 *s, ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo)
+{
+    if (s->estado != ESTADO5_CARD) return;
+    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA, al_map_rgba(0, 0, 0, 170));
+    al_draw_filled_rounded_rectangle(250, 130, 1030, 590, 14, 14, al_map_rgba(9, 12, 16, 245));
+    al_draw_rounded_rectangle(250, 130, 1030, 590, 14, 14, al_map_rgba(210, 190, 150, 200), 2);
+    al_draw_text(fonteTitulo, al_map_rgb(190, 45, 37), LARGURA_TELA / 2, 155, ALLEGRO_ALIGN_CENTER, "VOCÊ SABIA?");
+    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196), LARGURA_TELA / 2, 230, 680, 28,
+                           ALLEGRO_ALIGN_CENTER, CARD_TEXTO5);
+    al_draw_textf(fonte, al_map_rgb(240, 210, 120), LARGURA_TELA / 2, 420, ALLEGRO_ALIGN_CENTER,
+                  "Mensagem decifrada: %s", MENSAGEM5);
+    al_draw_text(fonte, al_map_rgb(210, 190, 150), LARGURA_TELA / 2, 460, ALLEGRO_ALIGN_CENTER,
+                 "Tadeusz entregou o Alicate. (Item do jogo, fictício: não é um fato histórico.)");
+    al_draw_text(fonte, al_map_rgb(150, 145, 135), LARGURA_TELA / 2, 540, ALLEGRO_ALIGN_CENTER,
+                 "[ESPAÇO] continuar");
+}
+
+void desenharTransicao5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    if (s->estado == ESTADO5_FABRICA && s->tempo < FADE5_ENTRADA)
+    {
+        int alfa = 255 - s->tempo * 255 / FADE5_ENTRADA;
+        al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA, al_map_rgba(0, 0, 0, alfa));
+    }
+    else if (s->estado == ESTADO5_PORTA)
+    {
+        int alfa = s->tempoPorta * 255 / PORTA5_DURACAO;
+        if (alfa > 255) alfa = 255;
+        al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA, al_map_rgba(0, 0, 0, alfa));
+    }
+    else if (s->estado == ESTADO5_CONCLUIDA)
+    {
+        al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA, al_map_rgb(0, 0, 0));
+        al_draw_text(fonte, al_map_rgb(238, 224, 196), LARGURA_TELA / 2, ALTURA_TELA / 2,
+                     ALLEGRO_ALIGN_CENTER, "SALA 6 - em construção");
+    }
 }
 
 
