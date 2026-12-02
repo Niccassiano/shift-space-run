@@ -186,15 +186,19 @@
 #define LIMITE5_CIMA      440   // chao da sala 5 comeca aqui
 #define RAIO5             70    // distancia para interagir
 
+#define PAINEL5_X 765           // painel de controle da linha
+#define PAINEL5_Y 500
+
 #define CAP5_X     1100         // onde o capataz fica
 #define CAP5_Y     520
 #define CAP5_CICLO 300          // ciclo do capataz = 5 s
 #define CAP5_AVISO 180          // a partir daqui aparece o aviso
 #define CAP5_OLHAR 240          // a partir daqui ele esta olhando
 
-#define ESC5_VEL      7         // velocidade da queda (pixels por frame)
-#define ESC5_RAIO     40        // raio do impacto
-#define ESC5_PROTECAO 60        // frames sem levar dano depois de ser atingido
+#define ESC5_VEL        7       // velocidade da queda (pixels por frame)
+#define ESC5_RAIO       40      // raio do impacto
+#define ESC5_PROTECAO   60      // frames sem levar dano depois de ser atingido
+#define POEIRA5_DURACAO 20      // frames da poeira do impacto
 #define ALCAPAO5_X 1180
 #define ALCAPAO5_Y 650
 #define TAD5_X     1030         // Tadeusz
@@ -213,6 +217,7 @@
 #define ESTADO5_CARD       5
 #define ESTADO5_PORTA      6
 #define ESTADO5_CONCLUIDA  7
+#define ESTADO5_PAINEL     8
 
 
 
