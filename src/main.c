@@ -2847,6 +2847,7 @@ void desenharIcone5(Jogador *j, Sala5 *s, ALLEGRO_FONT *fonte);
 void desenharProgresso5(Sala5 *s, ALLEGRO_FONT *fonte);
 void desenharPainel5(Sala5 *s, ALLEGRO_FONT *fonte);
 void desenharAviso5(Sala5 *s, ALLEGRO_FONT *fonte);
+void confirmarLetra5(Sala5 *s, Jogador *j);
 
 void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spritesheet,
                    ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo, ALLEGRO_FONT *fonteDescricao)
@@ -2951,12 +2952,21 @@ void interagirSala5(Sala5 *s, Jogador *j)
             }
         }
     }
+    else if (s->estado == ESTADO5_CIFRA)
+    {
+        confirmarLetra5(s, j);
+    }
 }
 
 void teclasSala5(Sala5 *s, Jogador *j, int tecla)
 {
     if (tecla == ALLEGRO_KEY_SPACE) interagirSala5(s, j);
-    
+    if (s->estado == ESTADO5_CIFRA)
+    {
+        if (tecla == ALLEGRO_KEY_UP || tecla == ALLEGRO_KEY_W) s->letra = (s->letra + 1) % 26;
+        if (tecla == ALLEGRO_KEY_DOWN || tecla == ALLEGRO_KEY_S) s->letra = (s->letra + 25) % 26;
+        if (tecla == ALLEGRO_KEY_Q) s->estado = ESTADO5_SUBSOLO;
+    }
 }
 
 void desenharMarcador5(Sala5 *s, float x, float y, ALLEGRO_COLOR cor)
@@ -3099,6 +3109,82 @@ void desenharAviso5(Sala5 *s, ALLEGRO_FONT *fonte)
     al_draw_filled_rounded_rectangle(150, 600, 1130, 690, 10, 10, al_map_rgba(9, 12, 16, 235));
     al_draw_rounded_rectangle(150, 600, 1130, 690, 10, 10, al_map_rgba(210, 190, 150, 170), 1);
     al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196), 640, 615, 940, 24, ALLEGRO_ALIGN_CENTER, s->aviso);
+}
+
+// monta o texto "X=A K=M ..." so com os pares dos fragmentos ja coletados
+void montarChave5(Sala5 *s, char *saida)
+{
+    int f, k, n = 0;
+    saida[0] = '\0';
+    for (f = 0; f < TOTAL_FRAGMENTOS5; f++)
+    {
+        if (!s->fragmentos[f].coletado) continue;
+        for (k = INI_FRAG5[f]; k < FIM_FRAG5[f]; k++)
+        {
+            saida[n++] = CIFRA5[k];
+            saida[n++] = '=';
+            saida[n++] = CLARA5[k];
+            saida[n++] = ' ';
+        }
+    }
+    saida[n] = '\0';
+}
+
+// ESPACO na decifracao: confere a letra da posicao atual
+void confirmarLetra5(Sala5 *s, Jogador *j)
+{
+    if ('A' + s->letra == MENSAGEM5[s->pos])
+    {
+        s->pos++;
+        if (MENSAGEM5[s->pos] == ' ') s->pos++;   // pula o espaco entre palavras
+        s->letra = 0;
+        if (MENSAGEM5[s->pos] == '\0')
+        {
+            s->estado = ESTADO5_CARD;   
+        }
+    }
+    else
+    {
+        s->aviso = "Troca errada. Confira a chave e tente de novo (sem perder vida).";
+        s->erroTempo = MSG5_TEMPO;
+    }
+}
+
+void desenharCifra5(Sala5 *s, ALLEGRO_FONT *fonte)
+{
+    char linha[40];
+    char chave[48];
+    int i;
+    ALLEGRO_COLOR bege = al_map_rgb(238, 224, 196);
+    ALLEGRO_COLOR dourado = al_map_rgb(210, 190, 150);
+
+    if (s->estado != ESTADO5_CIFRA) return;
+    montarChave5(s, chave);
+
+    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA, al_map_rgba(0, 0, 0, 200));
+    al_draw_filled_rounded_rectangle(140, 130, 1140, 620, 12, 12, al_map_rgba(9, 12, 16, 245));
+    al_draw_rounded_rectangle(140, 130, 1140, 620, 12, 12, al_map_rgba(210, 190, 150, 200), 2);
+    al_draw_text(fonte, dourado, 170, 150, 0, "MENSAGEM DA RESISTÊNCIA");
+    al_draw_text(fonte, bege, 640, 230, ALLEGRO_ALIGN_CENTER, MENSAGEM_CIFRADA5);
+
+    // linha de baixo: letras ja acertadas, a letra escolhida agora e "_" nas que faltam
+    for (i = 0; MENSAGEM5[i] != '\0'; i++)
+    {
+        if (MENSAGEM5[i] == ' ') linha[i] = ' ';
+        else if (i < s->pos) linha[i] = MENSAGEM5[i];
+        else if (i == s->pos) linha[i] = 'A' + s->letra;
+        else linha[i] = '_';
+    }
+    linha[i] = '\0';
+    al_draw_text(fonte, al_map_rgb(240, 210, 120), 640, 280, ALLEGRO_ALIGN_CENTER, linha);
+
+    al_draw_text(fonte, dourado, 170, 360, 0, "CHAVE (cifra=letra):");
+    al_draw_text(fonte, bege, 170, 395, 0, chave);
+
+    if (s->erroTempo > 0)
+        al_draw_text(fonte, al_map_rgb(200, 60, 50), 640, 520, ALLEGRO_ALIGN_CENTER, s->aviso);
+    al_draw_text(fonte, al_map_rgb(150, 145, 135), 640, 575, ALLEGRO_ALIGN_CENTER,
+                 "SETAS cima/baixo trocam a letra | [ESPAÇO] confirma | [Q] fecha");
 }
 
 
