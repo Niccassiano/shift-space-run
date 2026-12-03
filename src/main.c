@@ -4322,6 +4322,8 @@ int main(void)
         fprintf(stderr, "erro da funcao al_init_image_addon()\n");
         return 1;
     }
+    // nao guarda uma copia de cada imagem na RAM (no Windows/Direct3D isso dobra a memoria)
+    al_set_new_bitmap_flags(ALLEGRO_NO_PRESERVE_TEXTURE);
     if (!al_init_primitives_addon())
     {
         fprintf(stderr, "erro da funcao al_init_primitives_addon()\n");
@@ -4348,7 +4350,15 @@ int main(void)
         audioOk = 0;
     }
 
+    // OpenGL gasta bem menos memoria com as imagens do que o Direct3D (padrao no Windows)
+    al_set_new_display_flags(ALLEGRO_OPENGL);
     tela = al_create_display(LARGURA_TELA, ALTURA_TELA);
+    if (tela == NULL)
+    {
+        // se o computador nao tiver OpenGL, tenta com o modo padrao
+        al_set_new_display_flags(0);
+        tela = al_create_display(LARGURA_TELA, ALTURA_TELA);
+    }
     timer = al_create_timer(1.0 / FPS);
     fila = al_create_event_queue();
     if (tela == NULL)
@@ -4796,6 +4806,17 @@ if (fundoSala2 != NULL)
                 if (!sala4Iniciada)
                 {
                     sala4Iniciada = 1;
+
+                    // libera as imagens da Sala 3, que nao serao mais usadas
+                    al_destroy_bitmap(fundoGalpao);
+                    fundoGalpao = NULL;
+                    for (int i = 0; i < TOTAL_DOCUMENTOS_SALA3; i++)
+                    {
+                        al_destroy_bitmap(documentosSala3[i].imagemChao);
+                        documentosSala3[i].imagemChao = NULL;
+                        al_destroy_bitmap(muralSala3.miniaturas[i]);
+                        muralSala3.miniaturas[i] = NULL;
+                    }
                     if (!carregarImagens4(&imagens4))
                     {
                         liberarImagens4(&imagens4);
@@ -4824,13 +4845,12 @@ if (fundoSala2 != NULL)
                     }
                     atualizarSala4(&sala4, &jogador);
                     if (sala4.estado == ESTADO4_CONCLUIDA)
-
-                    // ALTEREI AQUI --------Libera as imagens utilizadas na Sala 4
-                    liberarImagens4(&imagens4);
-
-                    sala4ImagensCarregadas = 0;
-//ATE AQUI
+                    {
+                        // libera as imagens utilizadas na Sala 4
+                        liberarImagens4(&imagens4);
+                        sala4ImagensCarregadas = 0;
                         jogador.sala = 5;
+                    }
                 }
             }
             else if (jogador.sala == 5)
@@ -4969,6 +4989,9 @@ if (fundoSala2 != NULL)
                     {
                         jogador.sala = 2;
                         sala.estado = ESTADO_CONCLUIDA;
+                        // o jogo nao volta para a Sala 1, entao o fundo dela pode ser liberado
+                        al_destroy_bitmap(fundo);
+                        fundo = NULL;
                     }
                 }
             }
