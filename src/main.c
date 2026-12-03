@@ -251,6 +251,11 @@
 #define PORTAO6_Y           575
 #define PORTAO6_RAIO         48
 
+#define FINAL6_INICIO_X  300.0f
+#define FINAL6_FIM_X 1030.0f
+#define FINAL6_Y         590.0f
+#define FINAL6_PASSO     2.5f
+
 // cria uma variavel global para a pergunta final e as opcoes de resposta, para que o jogador possa interagir com o pulpito e responder a pergunta final
 static const char *PERGUNTA_FINAL =
     "Em 1935, as Leis de Nuremberg foram anunciadas. O que elas fizeram?";
@@ -4033,8 +4038,8 @@ static const Estacao6 ESTACOES6[TOTAL_ESTACOES_SALA6] = {
     {
         690,
         "BANCADA DE MANUTENÇÃO",
-        "Escolha a mensagem decifrada na Sala 5.\n"
-        "Depois, escolha a orientação que explica como reconhecer a passagem.",
+        "1. Escolha a mensagem decifrada.\n"
+        "2. Escolha como identificar o portão.",
         {
             "A - Registro de turnos\n"
             "A troca de turno foi anotada para o início da manhã.",
@@ -4222,6 +4227,7 @@ int main(void)
     int sala5ImagensCarregadas = 0;
 
     ALLEGRO_BITMAP *fundoSala6 = NULL;
+    ALLEGRO_BITMAP *fundoFinal6 = NULL;
 
     int mural6Aberto = 0;
     int cartao6Selecionado = 0;
@@ -4467,7 +4473,7 @@ int main(void)
                 {
                     teclasSala5(&sala5, &jogador, tecla);
                 }
-                else if (jogador.sala == 6)
+                else if (jogador.sala == 6 && !portao6Liberado)
                 {
                     if (bilhete6Aberto)
                     {
@@ -4490,8 +4496,20 @@ int main(void)
                         {
                             if (jogador.alicate)
                             {
-                                portao6Liberado = 1;
-                                avisoMural6 = "Você usou o alicate. Passagem liberada.";
+                                fundoFinal6 = al_load_bitmap(ARQ_CENA_FINAL_SALA6);
+                                if (fundoFinal6 != NULL)
+                                {
+                                    portao6Liberado = 1;
+                                    jogador.x = FINAL6_INICIO_X;
+                                    jogador.y = FINAL6_Y;
+                                    jogador.frame = 0;
+                                    jogador.contador = 0;
+                                }
+                                else
+                                {
+                                    fprintf(stderr, "Erro ao carregar %s\n", ARQ_CENA_FINAL_SALA6);
+                                    avisoMural6 = "Não foi possível abrir a cena final.";
+                                }
                             }
                             else
                             {
@@ -4757,7 +4775,19 @@ int main(void)
 
             else if (jogador.sala == 6)
             {
-                if (!mural6Aberto && !bilhete6Aberto)
+                if (portao6Liberado)
+                {
+                    if (jogador.x < FINAL6_FIM_X)
+                    {
+                        jogador.x += FINAL6_PASSO;
+                        if (jogador.x >= FINAL6_FIM_X)
+                        {
+                            jogador.x = FINAL6_FIM_X;
+                            jogador.frame = 0;
+                        }
+                    }
+                }
+                else if (!mural6Aberto && !bilhete6Aberto)
                 {
                     al_get_keyboard_state(&teclado);
                     moverJogadorSala6(&jogador, &teclado);
@@ -4860,6 +4890,11 @@ int main(void)
                 }
             }
 
+            else if (jogador.sala == 6 && portao6Liberado)
+            {
+                desenharCenario(fundoFinal6);
+                desenharJogador(&jogador, spritesheet);
+            }
             else if (jogador.sala == 6)
             {
                 desenharSala6(&jogador, fundoSala6, spritesheet,
@@ -4928,6 +4963,11 @@ int main(void)
     if (fundoSala6 != NULL)
     {
         al_destroy_bitmap(fundoSala6);
+    }
+
+    if (fundoFinal6 != NULL)
+    {
+        al_destroy_bitmap(fundoFinal6);
     }
 
     al_destroy_display(tela);
