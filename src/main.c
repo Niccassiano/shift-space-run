@@ -4733,6 +4733,32 @@ int main(void)
                         carregarDocumentosSala3(documentosSala3) &&
                         carregarMiniaturasSala3(&muralSala3))
                     {
+
+                        // Libera as imagens da Sala 2, que não serão mais utilizadas
+if (papeis != NULL)
+{
+    al_destroy_bitmap(papeis);
+    papeis = NULL;
+}
+
+if (pinos != NULL)
+{
+    al_destroy_bitmap(pinos);
+    pinos = NULL;
+}
+
+if (mapaSala2 != NULL)
+{
+    al_destroy_bitmap(mapaSala2);
+    mapaSala2 = NULL;
+}
+
+if (fundoSala2 != NULL)
+{
+    al_destroy_bitmap(fundoSala2);
+    fundoSala2 = NULL;
+}
+
                         jogador.sala = 3;
                         jogador.x = 640;
                         jogador.y = 650;
@@ -4798,6 +4824,12 @@ int main(void)
                     }
                     atualizarSala4(&sala4, &jogador);
                     if (sala4.estado == ESTADO4_CONCLUIDA)
+
+                    // ALTEREI AQUI --------Libera as imagens utilizadas na Sala 4
+                    liberarImagens4(&imagens4);
+
+                    sala4ImagensCarregadas = 0;
+//ATE AQUI
                         jogador.sala = 5;
                 }
             }
@@ -4838,6 +4870,10 @@ int main(void)
                         if (fundoSala6 != NULL)
                         {
                             iniciarSala6(&jogador);
+//ADD AQUI TMBM
+                            liberarImagens5(&imagens5);
+                        sala5ImagensCarregadas = 0;
+                        //ATE AQUI
                         }
                         else
                         {
