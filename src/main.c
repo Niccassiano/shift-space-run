@@ -255,6 +255,10 @@
 #define FINAL6_FIM_X 1030.0f
 #define FINAL6_Y         590.0f
 #define FINAL6_PASSO     2.5f
+#define FINAL6_FADE_QUADROS 36
+#define FINAL6_TROCA_FRAME 10
+#define FINAL6_PAUSA_QUADROS 45
+#define FINAL6_TOTAL_CARDS 4
 
 // cria uma variavel global para a pergunta final e as opcoes de resposta, para que o jogador possa interagir com o pulpito e responder a pergunta final
 static const char *PERGUNTA_FINAL =
@@ -4187,6 +4191,59 @@ void desenharSala6(Jogador *j, ALLEGRO_BITMAP *fundo,
     }
 }
 
+static void desenharSinteseFinal6(int pagina, ALLEGRO_FONT *fonte,
+                                  ALLEGRO_FONT *fonteTitulo)
+{
+    static const char *const titulos[FINAL6_TOTAL_CARDS] = {
+        "Linha do tempo",
+        "Julgamentos de Nuremberg",
+        "Direitos humanos",
+        "O que fazemos com essa memória?"
+    };
+    static const char *const textos[FINAL6_TOTAL_CARDS] = {
+        "Em 1935, as Leis de Nuremberg institucionalizaram a exclusão "
+        "dos judeus na Alemanha nazista. Durante a guerra, a perseguição "
+        "incluiu guetos, deportações e assassinatos em massa.",
+
+        "Após a guerra, líderes nazistas foram julgados em Nuremberg. "
+        "Entre as acusações estavam crimes de guerra e crimes contra "
+        "a humanidade.",
+
+        "Em 1948, a ONU adotou a Declaração Universal dos Direitos Humanos. "
+        "Seu primeiro artigo afirma que todas as pessoas nascem livres "
+        "e iguais em dignidade e direitos.",
+
+        "Seis milhões de judeus foram assassinados no Holocausto. "
+        "Conhecer essa história nos ajuda a reconhecer a discriminação "
+        "quando ela começa. Que escolhas podemos fazer hoje para defender "
+        "a dignidade de quem tem seus direitos ameaçados?"
+    };
+    ALLEGRO_COLOR texto = al_map_rgb(238, 224, 196);
+    ALLEGRO_COLOR dourado = al_map_rgb(210, 190, 150);
+    float centro = LARGURA_TELA / 2.0f;
+
+    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA,
+                             al_map_rgba(0, 0, 0, 135));
+    al_draw_filled_rounded_rectangle(220, 145, 1060, 575, 14, 14,
+                                     al_map_rgb(9, 12, 16));
+    al_draw_rounded_rectangle(220, 145, 1060, 575, 14, 14, dourado, 2);
+
+    al_draw_text(fonteTitulo, al_map_rgb(190, 45, 37), centro, 173,
+                 ALLEGRO_ALIGN_CENTER, "VOCÊ SABIA?");
+    al_draw_text(fonte, dourado, centro, 245,
+                 ALLEGRO_ALIGN_CENTER, titulos[pagina]);
+    al_draw_line(510, 286, 770, 286, dourado, 1);
+    al_draw_multiline_text(fonte, texto, centro, 310, 700, 28,
+                           ALLEGRO_ALIGN_CENTER, textos[pagina]);
+
+    al_draw_textf(fonte, dourado, centro, 490, ALLEGRO_ALIGN_CENTER,
+                  "%d/%d", pagina + 1, FINAL6_TOTAL_CARDS);
+    al_draw_text(fonte, texto, centro, 530, ALLEGRO_ALIGN_CENTER,
+                 pagina < FINAL6_TOTAL_CARDS - 1
+                     ? "[ESPAÇO] Continuar"
+                     : "[ESPAÇO] Encerrar");
+}
+
 int main(void)
 {
     ALLEGRO_DISPLAY *tela = NULL;
@@ -4228,6 +4285,10 @@ int main(void)
 
     ALLEGRO_BITMAP *fundoSala6 = NULL;
     ALLEGRO_BITMAP *fundoFinal6 = NULL;
+    int quadroFadeFinal6 = 0;
+    int quadroPausaFinal6 = 0;
+    int paginaFinal6 = -1;
+    int quadroEncerramentoFinal6 = 0;
 
     int mural6Aberto = 0;
     int cartao6Selecionado = 0;
@@ -4473,6 +4534,15 @@ int main(void)
                 {
                     teclasSala5(&sala5, &jogador, tecla);
                 }
+                else if (jogador.sala == 6 && portao6Liberado)
+                {
+                    if (tecla == ALLEGRO_KEY_SPACE &&
+                        paginaFinal6 >= 0 &&
+                        paginaFinal6 < FINAL6_TOTAL_CARDS)
+                    {
+                        paginaFinal6++;
+                    }
+                }
                 else if (jogador.sala == 6 && !portao6Liberado)
                 {
                     if (bilhete6Aberto)
@@ -4504,6 +4574,11 @@ int main(void)
                                     jogador.y = FINAL6_Y;
                                     jogador.frame = 0;
                                     jogador.contador = 0;
+                                    jogador.direcao = 3;
+                                    jogador.furtivo = 0;
+                                    quadroFadeFinal6 = 0;
+                                    quadroPausaFinal6 = 0;
+                                    paginaFinal6 = -1;
                                 }
                                 else
                                 {
@@ -4777,14 +4852,44 @@ int main(void)
             {
                 if (portao6Liberado)
                 {
-                    if (jogador.x < FINAL6_FIM_X)
+                    if (quadroFadeFinal6 < FINAL6_FADE_QUADROS)
+                    {
+                        quadroFadeFinal6++;
+                    }
+                    else if (jogador.x < FINAL6_FIM_X)
                     {
                         jogador.x += FINAL6_PASSO;
+                        jogador.contador++;
+
+                        if (jogador.frame == 0)
+                        {
+                            jogador.frame = 1;
+                        }
+                        if (jogador.contador >= FINAL6_TROCA_FRAME)
+                        {
+                            jogador.contador = 0;
+                            jogador.frame = (jogador.frame == 1) ? 2 : 1;
+                        }
+
                         if (jogador.x >= FINAL6_FIM_X)
                         {
                             jogador.x = FINAL6_FIM_X;
                             jogador.frame = 0;
+                            jogador.contador = 0;
                         }
+                    }
+                    else if (paginaFinal6 < 0)
+                    {
+                        quadroPausaFinal6++;
+                        if (quadroPausaFinal6 >= FINAL6_PAUSA_QUADROS)
+                        {
+                            paginaFinal6 = 0;
+                        }
+                    }
+                    else if (paginaFinal6 == FINAL6_TOTAL_CARDS &&
+                             quadroEncerramentoFinal6 < FINAL6_FADE_QUADROS)
+                    {
+                        quadroEncerramentoFinal6++;
                     }
                 }
                 else if (!mural6Aberto && !bilhete6Aberto)
@@ -4894,6 +4999,34 @@ int main(void)
             {
                 desenharCenario(fundoFinal6);
                 desenharJogador(&jogador, spritesheet);
+                if (quadroFadeFinal6 < FINAL6_FADE_QUADROS)
+                {
+                    int opacidade = 255 * (FINAL6_FADE_QUADROS - quadroFadeFinal6)
+                                    / FINAL6_FADE_QUADROS;
+
+                    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA,
+                                             al_map_rgba(0, 0, 0, opacidade));
+                }
+                if (paginaFinal6 >= 0 && paginaFinal6 < FINAL6_TOTAL_CARDS)
+                {
+                    desenharSinteseFinal6(paginaFinal6, fonte, fonte_titulo);
+                }
+                else if (paginaFinal6 == FINAL6_TOTAL_CARDS)
+                {
+                    int opacidade = 255 * quadroEncerramentoFinal6
+                                    / FINAL6_FADE_QUADROS;
+
+                    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA,
+                                             al_map_rgba(0, 0, 0, opacidade));
+
+                    if (quadroEncerramentoFinal6 == FINAL6_FADE_QUADROS)
+                    {
+                        al_draw_text(fonte_titulo, al_map_rgb(238, 224, 196),
+                                     LARGURA_TELA / 2.0f,
+                                     (ALTURA_TELA - al_get_font_line_height(fonte_titulo)) / 2.0f,
+                                     ALLEGRO_ALIGN_CENTER, "FIM");
+                    }
+                }
             }
             else if (jogador.sala == 6)
             {
