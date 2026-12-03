@@ -3954,6 +3954,93 @@ void desenharSala5(Sala5 *s, Jogador *j, Imagens5 *im, ALLEGRO_BITMAP *spriteshe
 
 // inicio da sala 6 - entrada, movimento e desenho
 
+typedef struct
+{
+    int x;
+    const char *titulo;
+    const char *instrucao;
+    const char *cartoes[3];
+    int resposta[2];
+} Estacao6;
+
+static const Estacao6 ESTACOES6[TOTAL_ESTACOES_SALA6] = {
+    {
+        MURAL6_X,
+        "MURAL DE AVISOS",
+        "Escolha a promessa do cartaz.\n"
+        "Depois, escolha o registro que a contradiz.",
+        {
+            "A - Leis de Nuremberg\n"
+            "Os judeus alemães perderam o direito à cidadania plena.",
+            "B - Cartaz do regime\n"
+            "Os mesmos direitos estão garantidos a todos.",
+            "C - Congresso do partido\n"
+            "Desfiles e discursos transmitiam uma imagem de força e união."
+        },
+        {1, 0}
+    },
+    {
+        275,
+        "MESA DE MAPAS",
+        "Escolha o registro de um bombardeio urbano.\n"
+        "Depois, escolha o impacto desse ataque sobre os moradores.",
+        {
+            "A - Relato reconstituído de uma moradora\n"
+            "Após o ataque, a família deixou a casa danificada e buscou abrigo.",
+            "B - Relatório militar\n"
+            "O ataque danificou instalações de transporte de suprimentos.",
+            "C - Boletim da cidade\n"
+            "O bombardeio atingiu bairros residenciais e áreas de transporte."
+        },
+        {2, 0}
+    },
+    {
+        430,
+        "ARQUIVO FERROVIÁRIO",
+        "Reconstrua o percurso das deportações do gueto de Varsóvia.\n"
+        "Escolha primeiro a origem e depois o destino.",
+        {
+            "A - Registro sobre Chełmno\n"
+            "O centro já recebia pessoas deportadas em dezembro de 1941.",
+            "B - Registro de destino\n"
+            "Treblinka recebeu transportes de judeus do gueto de Varsóvia.",
+            "C - Registro de embarque\n"
+            "As deportações em massa do gueto de Varsóvia começaram em julho de 1942."
+        },
+        {2, 1}
+    },
+    {
+        540,
+        "ARMÁRIO DE REGISTROS",
+        "Escolha a ficha que registra a pessoa por número.\n"
+        "Depois, escolha o relato sobre o que ela sabia do procedimento.",
+        {
+            "A - Relato reconstituído\n"
+            "Fui levado para o procedimento sem saber o que fariam comigo.",
+            "B - Ficha administrativa\n"
+            "Pessoa identificada por número e encaminhada ao bloco médico.",
+            "C - Relatório de investigação\n"
+            "Documentos e depoimentos foram reunidos após a guerra."
+        },
+        {1, 0}
+    },
+    {
+        690,
+        "BANCADA DE MANUTENÇÃO",
+        "Escolha a mensagem decifrada na Sala 5.\n"
+        "Depois, escolha a orientação que explica como reconhecer a passagem.",
+        {
+            "A - Registro de turnos\n"
+            "A troca de turno foi anotada para o início da manhã.",
+            "B - Orientação da resistência\n"
+            "Observe as placas dos portões e conte os lados do símbolo.",
+            "C - Mensagem decifrada\n"
+            "AMANHECER NO PORTÃO."
+        },
+        {2, 1}
+    }
+};
+
 void iniciarSala6(Jogador *j)
 {
     j->sala = 6;
@@ -3983,44 +4070,85 @@ void moverJogadorSala6(Jogador *j, ALLEGRO_KEYBOARD_STATE *teclado)
 
 void desenharSala6(Jogador *j, ALLEGRO_BITMAP *fundo,
                    ALLEGRO_BITMAP *spritesheet, ALLEGRO_FONT *fonte,
-                   ALLEGRO_FONT *fonteTitulo, ALLEGRO_FONT *fonteDescricao, int muralAberto)
+                   ALLEGRO_FONT *fonteTitulo, ALLEGRO_FONT *fonteDescricao,
+                   int muralAberto, int cartaoSelecionado,
+                   const int escolhas[], int totalEscolhas,
+                   int estacoesConcluidas, const char *aviso)
 {
     desenharCenario(fundo);
     desenharJogador(j, spritesheet);
     desenharHUD(j, fonte);
     desenharIdentidade(fonteTitulo, fonteDescricao);
-    if (muralAberto)
+    if (muralAberto && estacoesConcluidas < TOTAL_ESTACOES_SALA6)
     {
+        const Estacao6 *estacao = &ESTACOES6[estacoesConcluidas];
         ALLEGRO_COLOR texto = al_map_rgb(238, 224, 196);
 
         al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA,
                                  al_map_rgba(0, 0, 0, 170));
-        al_draw_filled_rounded_rectangle(190, 140, 1090, 580, 14, 14,
+        al_draw_filled_rounded_rectangle(190, 140, 1090, 650, 14, 14,
                                          al_map_rgb(9, 12, 16));
-        al_draw_rounded_rectangle(190, 140, 1090, 580, 14, 14,
+        al_draw_rounded_rectangle(190, 140, 1090, 650, 14, 14,
                                   al_map_rgb(210, 190, 150), 2);
 
+        ALLEGRO_COLOR destaque = al_map_rgb(240, 210, 120);
+
         al_draw_text(fonteTitulo, al_map_rgb(190, 45, 37),
-                     LARGURA_TELA / 2, 165, ALLEGRO_ALIGN_CENTER,
-                     "MURAL DE AVISOS");
+                     LARGURA_TELA / 2, 155, ALLEGRO_ALIGN_CENTER,
+                     estacao->titulo);
 
-        al_draw_multiline_text(fonte, texto, 235, 250, 810, 26,
-                               ALLEGRO_ALIGN_LEFT,
-                               "A - Registro das Leis de Nuremberg\n"
-                               "As leis retiraram dos judeus alemães o direito à cidadania plena.\n\n"
-                               "B - Cartaz do regime\n"
-                               "Os mesmos direitos estão garantidos a todos.\n\n"
-                               "C - Registro de um congresso do partido\n"
-                               "Desfiles e discursos exibiam força e união.");
+        al_draw_multiline_text(fonte, texto, LARGURA_TELA / 2, 210,
+                               810, 24, ALLEGRO_ALIGN_CENTER,
+                               estacao->instrucao);
 
-        al_draw_text(fonte, texto, LARGURA_TELA / 2, 530,
-                     ALLEGRO_ALIGN_CENTER, "[ESPAÇO] Fechar");
+        for (int i = 0; i < 3; i++)
+        {
+            int y = 272 + i * 78;
+            ALLEGRO_COLOR cor = i == cartaoSelecionado ? destaque : texto;
+
+            if (i == cartaoSelecionado)
+            {
+                al_draw_rounded_rectangle(215, y - 7, 1065, y + 61,
+                                          6, 6, destaque, 2);
+            }
+
+            al_draw_multiline_text(fonte, cor, LARGURA_TELA / 2, y,
+                                   810, 24, ALLEGRO_ALIGN_CENTER,
+                                   estacao->cartoes[i]);
+        }
+
+        char primeira = totalEscolhas >= 1 ? 'A' + escolhas[0] : '_';
+        char segunda = totalEscolhas >= 2 ? 'A' + escolhas[1] : '_';
+
+        al_draw_textf(fonte, destaque, LARGURA_TELA / 2, 510,
+                      ALLEGRO_ALIGN_CENTER, "Ordem escolhida: %c > %c",
+                      primeira, segunda);
+
+        al_draw_text(fonte, texto, LARGURA_TELA / 2, 540,
+                     ALLEGRO_ALIGN_CENTER,
+                     totalEscolhas == 2
+                         ? "[ESPAÇO] Confirmar | [BACKSPACE] Retirar"
+                         : "[↑/↓] Selecionar | [ESPAÇO] Escolher | [BACKSPACE] Retirar");
+
+        if (aviso != NULL)
+        {
+            al_draw_text(fonte, al_map_rgb(255, 150, 130),
+                         LARGURA_TELA / 2, 570, ALLEGRO_ALIGN_CENTER, aviso);
+        }
     }
-    else if (perto5(j, MURAL6_X, MURAL6_Y, MURAL6_RAIO))
+    else if (estacoesConcluidas < TOTAL_ESTACOES_SALA6 &&
+             perto5(j, ESTACOES6[estacoesConcluidas].x,
+                    MURAL6_Y, MURAL6_RAIO))
     {
         al_draw_text(fonte, al_map_rgb(240, 210, 120),
                      j->x, j->y + 10, ALLEGRO_ALIGN_CENTER,
-                     "[ESPAÇO] Examinar mural");
+                     "[ESPAÇO] Examinar");
+    }
+
+    if (!muralAberto && aviso != NULL)
+    {
+        al_draw_text(fonte, al_map_rgb(238, 224, 196),
+                     LARGURA_TELA / 2, 104, ALLEGRO_ALIGN_CENTER, aviso);
     }
 }
 
@@ -4066,6 +4194,11 @@ int main(void)
     ALLEGRO_BITMAP *fundoSala6 = NULL;
 
     int mural6Aberto = 0;
+    int cartao6Selecionado = 0;
+    int escolhasMural6[2] = {0};
+    int totalEscolhasMural6 = 0;
+    int estacoes6Concluidas = 0;
+    const char *avisoMural6 = NULL;
 
     ALLEGRO_BITMAP *fundoGalpao = NULL;
 
@@ -4302,16 +4435,78 @@ int main(void)
                 {
                     teclasSala5(&sala5, &jogador, tecla);
                 }
-                else if (jogador.sala == 6 && tecla == ALLEGRO_KEY_SPACE)
+                else if (jogador.sala == 6)
                 {
-                    if (mural6Aberto)
+                    if (!mural6Aberto)
                     {
-                        mural6Aberto = 0;
+                        if (tecla == ALLEGRO_KEY_SPACE &&
+                            estacoes6Concluidas < TOTAL_ESTACOES_SALA6 &&
+                            perto5(&jogador, ESTACOES6[estacoes6Concluidas].x,
+                                   MURAL6_Y, MURAL6_RAIO))
+                        {
+                            mural6Aberto = 1;
+                            cartao6Selecionado = 0;
+                            totalEscolhasMural6 = 0;
+                            avisoMural6 = NULL;
+                            jogador.frame = 0;
+                        }
                     }
-                    else if (perto5(&jogador, MURAL6_X, MURAL6_Y, MURAL6_RAIO))
+                    else if (tecla == ALLEGRO_KEY_UP || tecla == ALLEGRO_KEY_LEFT ||
+                             tecla == ALLEGRO_KEY_W || tecla == ALLEGRO_KEY_A)
                     {
-                        mural6Aberto = 1;
-                        jogador.frame = 0;
+                        cartao6Selecionado = (cartao6Selecionado + 2) % 3;
+                    }
+                    else if (tecla == ALLEGRO_KEY_DOWN || tecla == ALLEGRO_KEY_RIGHT ||
+                             tecla == ALLEGRO_KEY_S || tecla == ALLEGRO_KEY_D)
+                    {
+                        cartao6Selecionado = (cartao6Selecionado + 1) % 3;
+                    }
+                    else if (tecla == ALLEGRO_KEY_BACKSPACE)
+                    {
+                        if (totalEscolhasMural6 > 0)
+                            totalEscolhasMural6--;
+                    }
+                    else if (tecla == ALLEGRO_KEY_SPACE)
+                    {
+                        if (totalEscolhasMural6 < 2)
+                        {
+                            if (totalEscolhasMural6 == 0 ||
+                                escolhasMural6[0] != cartao6Selecionado)
+                            {
+                                escolhasMural6[totalEscolhasMural6] =
+                                    cartao6Selecionado;
+                                totalEscolhasMural6++;
+                                avisoMural6 = NULL;
+                            }
+                        }
+                        else
+                        {
+                            totalEscolhasMural6 = 0;
+                            const Estacao6 *estacao = &ESTACOES6[estacoes6Concluidas];
+
+                            if (escolhasMural6[0] == estacao->resposta[0] &&
+                                escolhasMural6[1] == estacao->resposta[1])
+                            {
+                                estacoes6Concluidas++;
+                                mural6Aberto = 0;
+                                avisoMural6 = estacoes6Concluidas == TOTAL_ESTACOES_SALA6
+                                    ? "As cinco estações foram concluídas."
+                                    : "Estação concluída. Siga para o próximo ponto.";
+                            }
+                            else if (perderVida(&jogador))
+                            {
+                                iniciarSala6(&jogador);
+                                mural6Aberto = 0;
+                                estacoes6Concluidas = 0;
+                                cartao6Selecionado = 0;
+                                avisoMural6 = "Sem vidas. A Sala 6 foi reiniciada.";
+                            }
+                            else
+                            {
+                                avisoMural6 =
+                                    "Sequência incorreta. Você perdeu uma vida.";
+                            }
+                        }
                     }
                 }
             }
@@ -4361,7 +4556,6 @@ int main(void)
                         carregarDocumentosSala3(documentosSala3) &&
                         carregarMiniaturasSala3(&muralSala3))
                     {
-                        fprintf(stderr, "TESTE: galpao carregado, entrando na Sala 3\n");
                         jogador.sala = 3;
                         jogador.x = 640;
                         jogador.y = 650;
@@ -4586,7 +4780,9 @@ int main(void)
             {
                 desenharSala6(&jogador, fundoSala6, spritesheet,
                               fonte, fonte_titulo, fonte_descricao,
-                              mural6Aberto);
+                              mural6Aberto, cartao6Selecionado,
+                              escolhasMural6, totalEscolhasMural6,
+                              estacoes6Concluidas, avisoMural6);
             }
 
             else
