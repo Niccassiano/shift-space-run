@@ -245,6 +245,12 @@
 #define MURAL6_Y 575
 #define MURAL6_RAIO 55
 
+#define PORTAO6_CIRCULO_X    890
+#define PORTAO6_TRIANGULO_X 1013
+#define PORTAO6_QUADRADO_X  1136
+#define PORTAO6_Y           575
+#define PORTAO6_RAIO         48
+
 // cria uma variavel global para a pergunta final e as opcoes de resposta, para que o jogador possa interagir com o pulpito e responder a pergunta final
 static const char *PERGUNTA_FINAL =
     "Em 1935, as Leis de Nuremberg foram anunciadas. O que elas fizeram?";
@@ -4068,6 +4074,30 @@ void moverJogadorSala6(Jogador *j, ALLEGRO_KEYBOARD_STATE *teclado)
         j->y = LIMITE6_BAIXO;
 }
 
+void desenharBilheteSala6(ALLEGRO_FONT *fonte, ALLEGRO_FONT *fonteTitulo)
+{
+    al_draw_filled_rectangle(0, 0, LARGURA_TELA, ALTURA_TELA,
+                             al_map_rgba(0, 0, 0, 170));
+    al_draw_filled_rounded_rectangle(250, 170, 1030, 540, 14, 14,
+                                     al_map_rgb(9, 12, 16));
+    al_draw_rounded_rectangle(250, 170, 1030, 540, 14, 14,
+                              al_map_rgb(210, 190, 150), 2);
+
+    al_draw_text(fonteTitulo, al_map_rgb(190, 45, 37),
+                 LARGURA_TELA / 2, 195, ALLEGRO_ALIGN_CENTER,
+                 "BILHETE DA RESISTÊNCIA");
+
+    al_draw_multiline_text(fonte, al_map_rgb(238, 224, 196),
+                           LARGURA_TELA / 2, 275, 680, 28,
+                           ALLEGRO_ALIGN_CENTER,
+                           "Ao amanhecer, procure o portão\n"
+                           "marcado com três lados.");
+
+    al_draw_text(fonte, al_map_rgb(210, 190, 150),
+                 LARGURA_TELA / 2, 495, ALLEGRO_ALIGN_CENTER,
+                 "[ESPAÇO] Fechar");
+}
+
 void desenharSala6(Jogador *j, ALLEGRO_BITMAP *fundo,
                    ALLEGRO_BITMAP *spritesheet, ALLEGRO_FONT *fonte,
                    ALLEGRO_FONT *fonteTitulo, ALLEGRO_FONT *fonteDescricao,
@@ -4198,6 +4228,8 @@ int main(void)
     int escolhasMural6[2] = {0};
     int totalEscolhasMural6 = 0;
     int estacoes6Concluidas = 0;
+    int bilhete6Aberto = 0;
+    int portao6Liberado = 0;
     const char *avisoMural6 = NULL;
 
     ALLEGRO_BITMAP *fundoGalpao = NULL;
@@ -4437,7 +4469,59 @@ int main(void)
                 }
                 else if (jogador.sala == 6)
                 {
-                    if (!mural6Aberto)
+                    if (bilhete6Aberto)
+                    {
+                        if (tecla == ALLEGRO_KEY_SPACE)
+                            bilhete6Aberto = 0;
+                    }
+                    else if (!mural6Aberto &&
+                             estacoes6Concluidas == TOTAL_ESTACOES_SALA6 &&
+                             tecla == ALLEGRO_KEY_SPACE)
+                    {
+                        if (perto5(&jogador, ESTACOES6[TOTAL_ESTACOES_SALA6 - 1].x,
+                                   MURAL6_Y, MURAL6_RAIO))
+                        {
+                            bilhete6Aberto = 1;
+                            jogador.frame = 0;
+                        }
+                        else if (!portao6Liberado &&
+                                 perto5(&jogador, PORTAO6_TRIANGULO_X,
+                                        PORTAO6_Y, PORTAO6_RAIO))
+                        {
+                            if (jogador.alicate)
+                            {
+                                portao6Liberado = 1;
+                                avisoMural6 = "Você usou o alicate. Passagem liberada.";
+                            }
+                            else
+                            {
+                                avisoMural6 = "Você precisa do alicate.";
+                            }
+                        }
+                        else if (!portao6Liberado &&
+                                 (perto5(&jogador, PORTAO6_CIRCULO_X,
+                                         PORTAO6_Y, PORTAO6_RAIO) ||
+                                  perto5(&jogador, PORTAO6_QUADRADO_X,
+                                         PORTAO6_Y, PORTAO6_RAIO)))
+                        {
+                            if (perderVida(&jogador))
+                            {
+                                iniciarSala6(&jogador);
+                                estacoes6Concluidas = 0;
+                                mural6Aberto = 0;
+                                bilhete6Aberto = 0;
+                                portao6Liberado = 0;
+                                totalEscolhasMural6 = 0;
+                                cartao6Selecionado = 0;
+                                avisoMural6 = "Sem vidas. A Sala 6 foi reiniciada.";
+                            }
+                            else
+                            {
+                                avisoMural6 = "Passagem incorreta. Você perdeu uma vida.";
+                            }
+                        }
+                    }
+                    else if (!mural6Aberto)
                     {
                         if (tecla == ALLEGRO_KEY_SPACE &&
                             estacoes6Concluidas < TOTAL_ESTACOES_SALA6 &&
@@ -4490,7 +4574,7 @@ int main(void)
                                 estacoes6Concluidas++;
                                 mural6Aberto = 0;
                                 avisoMural6 = estacoes6Concluidas == TOTAL_ESTACOES_SALA6
-                                    ? "As cinco estações foram concluídas."
+                                    ? "5/5. Aperte Espaço na bancada para ler o bilhete."
                                     : "Estação concluída. Siga para o próximo ponto.";
                             }
                             else if (perderVida(&jogador))
@@ -4673,7 +4757,7 @@ int main(void)
 
             else if (jogador.sala == 6)
             {
-                if(!mural6Aberto)
+                if (!mural6Aberto && !bilhete6Aberto)
                 {
                     al_get_keyboard_state(&teclado);
                     moverJogadorSala6(&jogador, &teclado);
@@ -4783,6 +4867,10 @@ int main(void)
                               mural6Aberto, cartao6Selecionado,
                               escolhasMural6, totalEscolhasMural6,
                               estacoes6Concluidas, avisoMural6);
+                if (bilhete6Aberto)
+                {
+                    desenharBilheteSala6(fonte, fonte_titulo);
+                }
             }
 
             else
